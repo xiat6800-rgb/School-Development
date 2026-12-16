@@ -364,15 +364,16 @@ def show_artwork_preview(artwork_id: int):
 @bp.get("/<int:artwork_id>/download/<kind>")
 @login_required
 def download_artwork_asset(artwork_id: int, kind: str):
-    """原寸 PNG・レイヤー ZIP を作者本人にだけ返す。
+    """原寸 PNG・レイヤー ZIP を作者または落札確定済みの落札者へ返す。
 
-    落札確定済みの落札者への許可は出品・落札の実装（M5）で追加する。
+    開催中・確定待ちの間は作者を含めて取得できない。第三者は 403。
     """
     try:
-        artwork = artwork_service.get_owned_artwork(artwork_id, current_user)
+        artwork = artwork_service.get_artwork(artwork_id)
     except NotFoundError:
         abort(404)
-    except PermissionDeniedError:
+
+    if not artwork_service.can_download_assets(artwork, current_user):
         abort(403)
 
     if kind == "original" and artwork.original_png_path:

@@ -17,6 +17,9 @@ from flask import current_app
 from app.constants import (
     ARTWORK_DRAFT,
     ARTWORK_MAKING,
+    AUCTION_ACTIVE,
+    AUCTION_CLOSING,
+    AUCTION_ENDED,
     BONUS_DAILY_DRAW,
     DRAW_DURATIONS,
     DRAWING_ACTIVE,
@@ -26,6 +29,7 @@ from app.constants import (
 )
 from app.extensions import db
 from app.models.artwork import Artwork, DrawingSession
+from app.models.auction import Auction
 from app.models.user import User
 from app.services.errors import (
     BusinessError,
@@ -325,3 +329,29 @@ def save_draft_assets(
 
     db.session.flush()
     return artwork, True, bonus_grant
+
+
+def can_download_assets(artwork: Artwork, user) -> bool:
+    """原寸 PNG・レイヤー ZIP のダウンロード権限を判定する。
+
+    開催中・確定待ちの競売がある間は誰も取得できない。確定後は作者と
+    落札者だけが取得できる。下書きなど競売のない作品は作者のみ取得できる。
+    """
+    if not getattr(user, "is_authenticated", False):
+        return False
+    open_auction = Auction.query.filter(
+        Auction.artwork_id == artwork.id,
+        Auction.status.in_((AUCTION_ACTIVE, AUCTION_CLOSING)),
+    ).first()
+    if open_auction is not None:
+        return False
+    if artwork.artist_id == user.id:
+        return True
+    return (
+        Auction.query.filter_by(
+            artwork_id=artwork.id,
+            status=AUCTION_ENDED,
+            winner_id=user.id,
+        ).first()
+        is not None
+    )

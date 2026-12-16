@@ -31,6 +31,8 @@
                 自動入札停止
               {% elif notification.notification_type == "auction_won" %}
                 落札
+              {% elif notification.notification_type == "auction_sold" %}
+                落札されました
               {% elif notification.notification_type == "auction_lost" %}
                 落札結果
               {% elif notification.notification_type == "auction_no_bid" %}

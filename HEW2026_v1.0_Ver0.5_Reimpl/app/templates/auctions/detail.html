@@ -50,6 +50,8 @@
             取消済み
           {% elif auction.status == "ended" %}
             終了
+          {% elif auction.status == "closing" %}
+            終了・結果確定待ち
           {% elif auction.end_time <= now %}
             終了・結果確定待ち
           {% else %}
@@ -68,6 +70,51 @@
         </dd>
       </div>
     </dl>
+
+    {% if auction.status == "ended" %}
+      <section class="auction-result" aria-labelledby="auction-result-title">
+        <h2 id="auction-result-title">落札結果</h2>
+        {% if auction.winner %}
+          <p>
+            落札者：<strong>{{ auction.winner.disp_name }}</strong>
+          </p>
+          <p>
+            落札価格：<strong class="auction-price">{{ auction.final_price | points }} pt</strong>
+          </p>
+        {% else %}
+          <p>入札がなかったため、落札者なしで終了しました。</p>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    {% if auction.status == "ended" %}
+      {% if can_download %}
+        <section class="download-actions" aria-labelledby="asset-download-title">
+          <h2 id="asset-download-title">作品データ</h2>
+          <p class="field-hint">
+            原寸 PNG と全レイヤー ZIP をダウンロードできます。
+          </p>
+          <div class="download-actions">
+            <a
+              class="button button-small"
+              href="{{ url_for('artworks.download_artwork_asset', artwork_id=artwork.id, kind='original') }}"
+            >
+              原寸 PNG
+            </a>
+            <a
+              class="button button-small button-ghost"
+              href="{{ url_for('artworks.download_artwork_asset', artwork_id=artwork.id, kind='layers') }}"
+            >
+              レイヤー ZIP
+            </a>
+          </div>
+        </section>
+      {% elif current_user.is_authenticated %}
+        <p class="field-hint">
+          作品データのダウンロードは作者と落札者のみ利用できます。
+        </p>
+      {% endif %}
+    {% endif %}
 
     <div class="favorite-actions" aria-label="お気に入り">
       {% if current_user.is_authenticated %}

@@ -7,7 +7,12 @@ from flask_login import current_user, login_required
 
 from app.auctions import bp
 from app.extensions import db
-from app.services import bid_service, browse_service, favorite_service
+from app.services import (
+    artwork_service,
+    bid_service,
+    browse_service,
+    favorite_service,
+)
 from app.services.errors import BusinessError, NotFoundError
 from app.timeutil import utcnow
 
@@ -45,6 +50,10 @@ def show_auction_detail(auction_id: int):
         and auction.status == "active"
         and now < auction.end_time
     )
+    can_download = (
+        current_user.is_authenticated
+        and artwork_service.can_download_assets(artwork, current_user)
+    )
 
     return render_template(
         "auctions/detail.html",
@@ -57,6 +66,7 @@ def show_auction_detail(auction_id: int):
         ),
         min_bid=auction.current_price + 1,
         can_bid=can_bid,
+        can_download=can_download,
         my_auto_bid=my_auto_bid,
         now=now,
         is_artwork_favorite=is_artwork_favorite,

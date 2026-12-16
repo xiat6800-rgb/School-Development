@@ -25,6 +25,7 @@ def register_commands(app) -> None:
     """CLI コマンドをアプリへ登録する。"""
     app.cli.add_command(seed_tags)
     app.cli.add_command(seed_users)
+    app.cli.add_command(close_auctions)
 
 
 @click.command("seed-tags")
@@ -60,3 +61,17 @@ def seed_users() -> None:
     click.echo(f"開発用ユーザーを登録しました: 新規 {created} 件")
     click.echo("パスワードはいずれも password123 です（開発専用）。")
     click.echo("復旧コードは登録時の画面でのみ表示されます。")
+
+
+@click.command("close-auctions")
+@with_appcontext
+def close_auctions() -> None:
+    """期限切れの競売を closing 経由で 1 件ずつ確定する。"""
+    from app.services import auction_service
+
+    results = auction_service.close_expired_auctions()
+    changed = sum(1 for _, did_change in results if did_change)
+    click.echo(
+        f"競売の確定処理が完了しました: 対象 {len(results)} 件 / "
+        f"確定 {changed} 件"
+    )

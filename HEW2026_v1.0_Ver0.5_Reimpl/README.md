@@ -3,8 +3,7 @@
 `設計・要件/` の Ver0.5 仕様に沿って、Flask で一から実装し直したものです。
 既存の `HEW2026_v1.0_MiniMaxCode_xhigh/` と `high/` には手を入れていません。
 
-現在の到達点は **M0（基礎骨格）・M1（認証・アカウント）・M2（描画・正式保存）・M3（出品・公開閲覧・タグ検索・お気に入り）・M4（手動入札・自動入札・通知）** です。
-落札確定・未落札終了・落札者ダウンロードは後続マイルストーンで追加します。
+現在の到達点は **M0（基礎骨格）・M1（認証・アカウント）・M2（描画・正式保存）・M3（出品・公開閲覧・タグ検索・お気に入り）・M4（手動入札・自動入札・通知）・M5（落札確定・入金・ダウンロード・定期実行）** です。
 
 ## 技術スタック
 
@@ -106,7 +105,7 @@ python main.py                     # http://127.0.0.1:5000
 ### 4. テストとチェック
 
 ```bash
-pytest                                   # 124 件
+pytest                                   # 132 件
 ruff check .
 python tools/check_schema_parity.py      # DATABASE_URL が必要
 python tools/smoke_check.py              # TEST_DATABASE_URL を使う
@@ -249,6 +248,112 @@ python tools/smoke_check.py              # TEST_DATABASE_URL を使う
   （`app.timeutil`、Jinja フィルタ `jst`）。
 - 描画の開始・期限・保存猶予は仕様の `draw_*` 列を
   `drawing_sessions`（1 作品 1 件）として分離して保持する。
+
+## 実装済みの範囲（M5）
+
+- `flask --app main close-auctions` で期限切れ競売を確定する。
+  まず `active` かつ終了日時を過ぎた競売を `closing` に進め、その後
+  1 件ずつ独立したトランザクションで `ended` にする。前回 `closing` の
+  まま残った競売も再処理する。
+- 落札確定: 最高の受理済み入札（同額は先着順）を採用し、
+  `winner_id` / `winner_bid_id` / `final_price` を記録する。作品は `sold`、
+  出品者へ落札額全額を `payout` 取引（`payout:{auction_id}`）で加算する。
+  落札者への再課金は行わない。
+- 入札なし: 落札不成立として `closed_reason='no_bid'` を記録し、
+  作品は公開履歴のまま残す。出品者へ `auction_no_bid` を通知する。
+- 冪等性: 既に `ended` の競売は何もせずスキップする。payout の一意キーと
+  通知の `dedupe_key` により、再実行しても入金・通知は重複しない。
+- 通知: 落札者 `auction_won`、出品者 `auction_sold`、入札なし
+  `auction_no_bid`。すべて `dedupe_key` 付き。
+- ダウンロード: 原寸 PNG・レイヤー ZIP は開催中・確定待ちの間は不可。
+  確定後は作者と落札者のみ 200、第三者は 403。未落札で確定した作品は
+  作者のみ取得できる。
+- 画面: `closing` は「終了・結果確定待ち」、`ended` は落札者・落札価格を
+  表示し、権限がある利用者にダウンロード入口を出す。
+- 自動入札設定は競売終了時に `auction_ended` 理由で停止する。
+- スモークチェックは 登録→描画→正式保存→出品→入札→落札確定→
+  ダウンロード の全流程を検証する。
+
+### M5 の既知の制限
+
+- 落札確定は外部 cron / systemd timer の毎分実行に依存する。アプリ内
+  スケジューラは持たない。
+- 出品取消・再出品、返金・異議申立て、管理画面は Ver0.5 の対象外。
+- 落札確定後に購入者が支払う実課金は扱わない（ポイント内決済のみ）。
+
+## 運用（落札確定の定期実行）
+
+`flask --app main close-auctions` を 1 分ごとに実行する。アプリは UTC で
+保存し、表示は JST だが、終了判定は DB の `auctions.end_time` と
+サーバー時刻で行うため、サーバーの時計を NTP 等で同期しておく。
+
+### cron の例
+
+```cron
+* * * * * cd /srv/hew2026/HEW2026_v1.0_Ver0.5_Reimpl && \
+  .venv/bin/flask --app main close-auctions \
+  >> /var/log/hew2026/close-auctions.log 2>&1
+```
+
+`.env` に `SECRET_KEY` と `DATABASE_URL` を設定しておく。cron の環境では
+`PATH` が最小限になるため、Python と flask は絶対パスで指定する。
+
+### systemd timer の例
+
+`/etc/systemd/system/hew2026-close-auctions.service`
+
+```ini
+[Unit]
+Description=HEW2026 close expired auctions
+After=network-online.target mariadb.service
+
+[Service]
+Type=oneshot
+User=www-data
+WorkingDirectory=/srv/hew2026/HEW2026_v1.0_Ver0.5_Reimpl
+EnvironmentFile=/srv/hew2026/HEW2026_v1.0_Ver0.5_Reimpl/.env
+ExecStart=/srv/hew2026/HEW2026_v1.0_Ver0.5_Reimpl/.venv/bin/flask \
+  --app main close-auctions
+```
+
+`/etc/systemd/system/hew2026-close-auctions.timer`
+
+```ini
+[Unit]
+Description=Run HEW2026 auction close every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=10s
+Persistent=true
+Unit=hew2026-close-auctions.service
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now hew2026-close-auctions.timer
+systemctl list-timers hew2026-close-auctions.timer
+journalctl -u hew2026-close-auctions.service -n 50
+```
+
+### イベント終了時のチェックリスト
+
+1. `systemctl status hew2026-close-auctions.timer` または crontab で
+   定期実行が有効なことを確認する。
+2. 終了予定時刻の 1〜2 分後にログへ
+   「対象 N 件 / 確定 N 件」が出ていることを確認する。
+3. `auctions.status='ended'`、`winner_id`、`final_price`、
+   `closed_reason` を確認する。
+4. `wallet_transactions` の `payout:{auction_id}` が 1 件だけであること、
+   出品者残高が落札額分だけ増えていることを確認する。
+5. 落札者・出品者の通知が 1 件ずつで、再実行しても増えないことを確認する。
+6. 作者と落札者が原寸 PNG / レイヤー ZIP を取得でき、第三者が 403 に
+   なることを確認する。
+7. もう一度 `flask --app main close-auctions` を実行し、
+   「対象 0 件 / 確定 0 件」で副作用がないことを確認する。
 
 ## スコープ外（Ver0.5 でも対象外）
 

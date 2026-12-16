@@ -16,8 +16,11 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import sys
+import tempfile
 import uuid
+from datetime import timedelta
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -29,12 +32,16 @@ from app import create_app  # noqa: E402
 from app.constants import BONUS_SIGNUP  # noqa: E402
 from app.extensions import db  # noqa: E402
 from app.models import (  # noqa: E402
+    Auction,
     BonusGrant,
+    Notification,
     User,
     WalletTransaction,
 )
+from app.services import auction_service  # noqa: E402
 from app.services.point_service import grant_bonus  # noqa: E402
-from app.timeutil import jst_today  # noqa: E402
+from app.timeutil import jst_today, utcnow  # noqa: E402
+from tests.helpers import make_saved_artwork  # noqa: E402
 
 RECOVERY_CODE_PATTERN = re.compile(
     r'class="recovery-code"[^>]*>\s*([A-Z0-9\-]+)\s*<'
@@ -56,8 +63,10 @@ def run(database_url: str | None) -> int:
     if database_url:
         os.environ["TEST_DATABASE_URL"] = database_url
 
-    app = create_app("testing")
+    upload_root = tempfile.mkdtemp(prefix="hew_smoke_uploads_")
+    app = create_app("testing", {"UPLOAD_ROOT": upload_root})
     username = f"smoke_{uuid.uuid4().hex[:8]}"
+    bidder_username = f"smokebid_{uuid.uuid4().hex[:6]}"
     password = "password123"
 
     print("アプリ起動と設定")
@@ -162,15 +171,125 @@ def run(database_url: str | None) -> int:
         "使用済みの復旧コードは拒否される",
     )
 
+    print("全流程（描画→保存→出品→入札→落札確定→ダウンロード）")
+    artwork_id = make_saved_artwork(app, username)
+    check(
+        client.post(
+            "/auth/login",
+            data={"username": username, "password": "newpassword123"},
+            follow_redirects=True,
+        ).status_code
+        == 200,
+        "出品者が再ログインできる",
+    )
+    listed = client.post(
+        f"/artworks/{artwork_id}/listing",
+        data={
+            "title": "スモーク作品",
+            "description": "全流程確認",
+            "tag_ids": [],
+            "start_price": "100",
+            "duration_minutes": "10",
+        },
+        follow_redirects=True,
+    )
+    check("スモーク作品" in listed.get_data(as_text=True), "出品できる")
+
     with app.app_context():
-        user = User.query.filter_by(username=username).one()
-        BonusGrant.query.filter_by(user_id=user.id).delete()
-        WalletTransaction.query.filter_by(user_id=user.id).delete()
-        db.session.execute(
-            text("DELETE FROM users WHERE id = :id"), {"id": user.id}
+        auction_id = Auction.query.filter_by(
+            artwork_id=artwork_id
+        ).one().id
+
+    client.post("/auth/logout")
+    registered_bidder = client.post(
+        "/auth/register",
+        data={
+            "username": bidder_username,
+            "password": password,
+            "password_confirm": password,
+        },
+        follow_redirects=True,
+    )
+    check(registered_bidder.status_code == 200, "入札者を登録できる")
+    bid_response = client.post(
+        f"/auctions/{auction_id}/bids",
+        data={"bid_amount": "101", "expected_price": "100"},
+        follow_redirects=True,
+    )
+    check(
+        "101pt で入札を受け付けました" in bid_response.get_data(as_text=True),
+        "手動入札できる",
+    )
+
+    with app.app_context():
+        auction = db.session.get(Auction, auction_id)
+        auction.end_time = utcnow() - timedelta(seconds=1)
+        db.session.commit()
+        results = auction_service.close_expired_auctions()
+        check(len(results) == 1 and results[0][1] is True, "落札確定できる")
+        db.session.expire_all()
+        auction = db.session.get(Auction, auction_id)
+        check(auction.status == "ended", "競売が ended になる")
+        check(auction.winner.username == bidder_username, "落札者が記録される")
+        seller = User.query.filter_by(username=username).one()
+        bidder = User.query.filter_by(username=bidder_username).one()
+        check(seller.point_balance == 1501, "出品者へ落札額全額が入金される")
+        check(bidder.point_balance == 899, "落札者は再課金されない")
+        check(
+            WalletTransaction.query.filter_by(
+                transaction_type="payout", related_auction_id=auction_id
+            ).count()
+            == 1,
+            "payout 履歴が 1 件",
         )
+        check(
+            Notification.query.filter_by(
+                notification_type="auction_sold",
+                related_auction_id=auction_id,
+            ).count()
+            == 1,
+            "出品者へ落札通知が届く",
+        )
+        bidder_id = bidder.id
+
+    downloaded = client.get(f"/artworks/{artwork_id}/download/original")
+    check(downloaded.status_code == 200, "落札者が原寸 PNG を取得できる")
+    check(downloaded.data.startswith(b"\x89PNG"), "PNG の内容が正しい")
+    check(
+        client.get(
+            f"/artworks/{artwork_id}/download/layers"
+        ).status_code
+        == 200,
+        "落札者がレイヤー ZIP を取得できる",
+    )
+
+    with app.app_context():
+        seller_id = User.query.filter_by(username=username).one().id
+        db.session.execute(text("SET FOREIGN_KEY_CHECKS=0"))
+        params = {"seller": seller_id, "bidder": bidder_id}
+        for statement in (
+            "DELETE FROM notifications WHERE user_id IN (:seller, :bidder)",
+            "DELETE FROM auto_bid_settings WHERE user_id IN (:seller, :bidder)",
+            "DELETE FROM wallet_transactions WHERE user_id IN (:seller, :bidder)",
+            "DELETE FROM bonus_grants WHERE user_id IN (:seller, :bidder)",
+            "DELETE FROM bids WHERE bidder_id IN (:seller, :bidder)"
+            " OR auction_id IN (SELECT id FROM auctions WHERE artwork_id IN"
+            " (SELECT id FROM artworks WHERE artist_id = :seller))",
+            "DELETE FROM auctions WHERE artwork_id IN"
+            " (SELECT id FROM artworks WHERE artist_id = :seller)",
+            "DELETE FROM artwork_tags WHERE artwork_id IN"
+            " (SELECT id FROM artworks WHERE artist_id = :seller)",
+            "DELETE FROM bookmarks WHERE user_id IN (:seller, :bidder)",
+            "DELETE FROM artwork_bookmarks WHERE user_id IN (:seller, :bidder)",
+            "DELETE FROM drawing_sessions WHERE user_id IN (:seller, :bidder)",
+            "DELETE FROM artworks WHERE artist_id = :seller",
+            "DELETE FROM users WHERE id IN (:seller, :bidder)",
+        ):
+            db.session.execute(text(statement), params)
+        db.session.execute(text("SET FOREIGN_KEY_CHECKS=1"))
         db.session.commit()
 
+    shutil.rmtree(upload_root, ignore_errors=True)
     print("すべてのチェックに成功しました。")
     return 0
 

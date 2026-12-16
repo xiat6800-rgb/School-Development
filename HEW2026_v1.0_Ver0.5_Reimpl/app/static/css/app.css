@@ -1561,3 +1561,32 @@ input:focus-visible {
     align-self: flex-end;
   }
 }
+
+/* ============================================================
+   落札結果・ダウンロード（M5）
+   ============================================================ */
+.auction-result {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 16px 0;
+}
+
+.auction-result h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.auction-result p {
+  margin: 4px 0;
+}
+
+.download-actions h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.download-actions .download-actions {
+  margin-top: 8px;
+}

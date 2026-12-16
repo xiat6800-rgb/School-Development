@@ -62,6 +62,13 @@ def show_account():
     return _render_account()
 
 
+@bp.get("/charge")
+@login_required
+def show_charge():
+    """チャージ画面（Ver0.5 では決済未提供の案内のみ）を表示する。"""
+    return render_template("account/charge.html")
+
+
 @bp.post("/display-name")
 @login_required
 def update_display_name():

@@ -24,6 +24,7 @@ from app.constants import (
 from app.extensions import db
 from app.models.user import User
 from app.services.errors import BusinessError
+from app.services.event_service import is_event_closed
 from app.services.point_service import grant_bonus
 from app.timeutil import jst_today
 
@@ -90,6 +91,10 @@ def register_user(username: str, password: str) -> tuple[User, str]:
     normalized = normalize_username(username)
     _validate_username(normalized)
     _validate_password(password)
+    if is_event_closed():
+        raise BusinessError(
+            "イベントは終了したため、新規登録できません。"
+        )
 
     if User.query.filter_by(username=normalized).first() is not None:
         raise BusinessError("このユーザー名は既に使われています。")

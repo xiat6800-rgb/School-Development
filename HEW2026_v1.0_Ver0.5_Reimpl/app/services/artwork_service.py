@@ -38,6 +38,7 @@ from app.services.errors import (
     PermissionDeniedError,
     ValidationError,
 )
+from app.services.event_service import is_event_closed
 from app.services.image_service import (
     read_upload,
     remove_saved,
@@ -75,6 +76,10 @@ def start_drawing_session(
         )
 
     started_at = now or utcnow()
+    if is_event_closed(started_at):
+        raise BusinessError(
+            "イベントは終了したため、描画を開始できません。"
+        )
     artwork = Artwork(
         artist_id=user.id,
         title="",

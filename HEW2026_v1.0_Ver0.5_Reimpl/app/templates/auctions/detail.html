@@ -203,6 +203,12 @@
             <p class="field-hint">
               {{ min_bid | points }}pt 以上。確認画面を経て確定します。
             </p>
+            {% if current_user.point_balance < min_bid %}
+              <p class="field-hint">
+                残高が不足しています。
+                <a href="{{ url_for('account.show_charge') }}">チャージ画面</a>を確認してください。
+              </p>
+            {% endif %}
             <button class="button" type="button" data-action="confirm">
               確認へ
             </button>

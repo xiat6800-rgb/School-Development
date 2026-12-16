@@ -11,6 +11,7 @@
   <div class="balance-card">
     <p class="balance-label">所持ポイント</p>
     <p class="balance-value">{{ current_user.point_balance | points }}<span class="unit">pt</span></p>
+    <a class="button button-ghost button-small" href="{{ url_for('account.show_charge') }}">チャージ画面</a>
   </div>
 </section>
 
@@ -193,6 +194,9 @@
 
   <section class="card">
     <h2>ボーナス履歴</h2>
+    <p class="field-hint">
+      条件：登録 1,000pt（1回）・初出品 300pt（1回）・正式保存 100pt（日本時間で1日1回）。
+    </p>
     {% if bonus_grants %}
       <table class="data-table">
         <thead>

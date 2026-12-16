@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import random
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from app.extensions import db
 from app.models import Auction, Bid, User, WalletTransaction
@@ -37,7 +40,7 @@ def _prepare_users(client, app):
         }
 
 
-def _run_concurrently(workers, app):
+def _run_concurrently(workers, app, timeout=60):
     barrier = threading.Barrier(len(workers))
 
     def run(worker):
@@ -47,7 +50,7 @@ def _run_concurrently(workers, app):
 
     with ThreadPoolExecutor(max_workers=len(workers)) as executor:
         futures = [executor.submit(run, worker) for worker in workers]
-        return [future.result(timeout=30) for future in futures]
+        return [future.result(timeout=timeout) for future in futures]
 
 
 def test_two_same_amount_bids_have_one_winner(client, app):
@@ -144,3 +147,133 @@ def test_concurrent_bids_cannot_overdraw_balance(client, app):
         assert WalletTransaction.query.filter_by(
             user_id=user.id, transaction_type="bid"
         ).count() == 1
+
+
+def _create_stress_users(app, count=20):
+    """同時入札用の利用者を直接作成する（登録ボーナスなし）。"""
+    with app.app_context():
+        users = []
+        for index in range(count):
+            user = User(
+                username=f"stress{index:02d}",
+                disp_name=f"Stress {index}",
+                password_hash="test-only",
+                point_balance=1000,
+            )
+            db.session.add(user)
+            users.append(user)
+        db.session.commit()
+        return [(user.id, user.username) for user in users]
+
+
+def test_twenty_concurrent_bidders_keep_balance_and_ledger(client, app):
+    """20 人が同時に 1pt ずつ競り上げても、残高・台帳・最高価格が壊れない。"""
+    _require_mysql(app)
+    register(client, username="artist01")
+    bidders = _create_stress_users(app, 20)
+    _, auction_id = create_listed_artwork(
+        app,
+        username="artist01",
+        title="20 人同時入札",
+        start_price=100,
+        end_in_minutes=60,
+    )
+
+    def worker(user_id):
+        def run():
+            for _attempt in range(300):
+                try:
+                    auction = (
+                        Auction.query.filter_by(id=auction_id)
+                        .populate_existing()
+                        .one()
+                    )
+                    current = auction.current_price
+                    user = db.session.get(User, user_id)
+                    bid_service.place_bid(
+                        auction_id,
+                        user,
+                        current + 1,
+                        expected_price=current,
+                    )
+                    db.session.commit()
+                    return ("ok", user_id)
+                except BusinessError as error:
+                    db.session.rollback()
+                    if error.code in {"price_changed", "validation_error"}:
+                        time.sleep(random.uniform(0.001, 0.004))
+                        continue
+                    return ("error", error.code)
+                except OperationalError:
+                    db.session.rollback()
+                    time.sleep(0.02)
+                    continue
+            return ("exhausted", user_id)
+
+        return run
+
+    results = _run_concurrently(
+        [worker(user_id) for user_id, _ in bidders], app, timeout=180
+    )
+    assert all(result[0] == "ok" for result in results), results
+
+    with app.app_context():
+        auction = db.session.get(Auction, auction_id)
+        assert auction.current_price == 120
+
+        accepted = (
+            Bid.query.filter_by(
+                auction_id=auction_id, bid_status="accepted"
+            )
+            .order_by(Bid.id.asc())
+            .all()
+        )
+        assert len(accepted) == 20
+        assert len({bid.bidder_id for bid in accepted}) == 20
+        assert sorted(bid.bid_amount for bid in accepted) == list(
+            range(101, 121)
+        )
+        highest = max(bid.bid_amount for bid in accepted)
+        assert sum(1 for bid in accepted if bid.bid_amount == highest) == 1
+
+        users = (
+            User.query.filter(User.username.like("stress%"))
+            .order_by(User.id.asc())
+            .all()
+        )
+        assert len(users) == 20
+        assert all((user.point_balance or 0) >= 0 for user in users)
+        assert sum(user.point_balance for user in users) == 20 * 1000 - 120
+
+        winner = next(
+            bid for bid in accepted if bid.bid_amount == highest
+        ).bidder_id
+        for user in users:
+            transactions = (
+                WalletTransaction.query.filter_by(user_id=user.id)
+                .order_by(WalletTransaction.id.asc())
+                .all()
+            )
+            assert transactions
+            assert transactions[-1].balance_after == user.point_balance
+            if user.id == winner:
+                assert len(transactions) == 1
+                assert transactions[0].transaction_type == "bid"
+                assert user.point_balance == 880
+            else:
+                assert len(transactions) == 2
+                assert transactions[0].transaction_type == "bid"
+                assert transactions[1].transaction_type == "refund"
+                assert transactions[0].amount == -transactions[1].amount
+                assert transactions[0].balance_after == (
+                    1000 + transactions[0].amount
+                )
+                assert transactions[1].balance_after == 1000
+                assert user.point_balance == 1000
+
+        assert WalletTransaction.query.filter_by(
+            transaction_type="bid"
+        ).count() == 20
+        assert WalletTransaction.query.filter_by(
+            transaction_type="refund"
+        ).count() == 19

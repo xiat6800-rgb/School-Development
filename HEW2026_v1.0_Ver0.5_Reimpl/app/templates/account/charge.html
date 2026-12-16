@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}チャージ — HEW2026{% endblock %}
+{% block content %}
+<div class="form-card">
+  <p class="eyebrow">CHARGE</p>
+  <h1>チャージ画面</h1>
+
+  <div class="balance-card">
+    <p class="balance-label">現在の所持ポイント</p>
+    <p class="balance-value">{{ current_user.point_balance | points }}<span class="unit">pt</span></p>
+  </div>
+
+  <div class="warning-box">
+    <h2>Ver0.5 では課金できません</h2>
+    <p>
+      Stripe などの決済サービスとの連携、クレジットカード決済、テスト決済、
+      決済によるポイント加算は実装していません。
+    </p>
+    <p>
+      この画面は将来の課金機能の遷移先として用意しています。
+      現在のポイントは登録ボーナス・初出品ボーナス・描画ボーナスで付与されます。
+    </p>
+  </div>
+
+  <p class="form-footer">
+    <a class="button" href="{{ url_for('account.show_account') }}">マイページへ戻る</a>
+  </p>
+</div>
+{% endblock %}

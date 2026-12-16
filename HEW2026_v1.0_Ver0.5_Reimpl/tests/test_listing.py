@@ -305,3 +305,19 @@ def test_login_after_logout_can_list(client, app):
     logout(client)
     login(client)
     assert client.get(f"/artworks/{artwork_id}/listing").status_code == 200
+
+
+def test_duplicate_tag_ids_are_deduplicated(client, app):
+    """同じタグを複数回送っても 1 件だけ関連付ける。"""
+    artwork_id = _setup(client, app)
+    tag_id = _make_tag(app, "風景")
+
+    response = _post_listing(
+        client, artwork_id, tag_ids=[str(tag_id)] * 6
+    )
+    assert response.status_code == 302
+
+    with app.app_context():
+        artwork = db.session.get(Artwork, artwork_id)
+        assert len(artwork.tags) == 1
+        assert len(artwork.tag_links) == 1

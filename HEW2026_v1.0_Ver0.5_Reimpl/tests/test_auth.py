@@ -217,3 +217,10 @@ def test_reissue_requires_password_and_invalidates_old_code(client):
         follow_redirects=True,
     )
     assert "パスワードを再設定しました" in new_attempt.get_data(as_text=True)
+
+
+def test_register_page_warns_that_lost_credentials_are_unrecoverable(client):
+    """パスワードと復旧コードの両方を失うと復旧不可であることを明示する。"""
+    html = client.get("/auth/register").get_data(as_text=True)
+    assert "パスワードと復旧コードの両方を失った場合" in html
+    assert "アカウントを復旧できません" in html

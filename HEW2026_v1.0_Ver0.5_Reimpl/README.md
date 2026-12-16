@@ -3,7 +3,7 @@
 `設計・要件/` の Ver0.5 仕様に沿って、Flask で一から実装し直したものです。
 既存の `HEW2026_v1.0_MiniMaxCode_xhigh/` と `high/` には手を入れていません。
 
-現在の到達点は **M0（基礎骨格）・M1（認証・アカウント）・M2（描画・正式保存）・M3（出品・公開閲覧・タグ検索・お気に入り）・M4（手動入札・自動入札・通知）・M5（落札確定・入金・ダウンロード・定期実行）** です。
+現在の到達点は **M0（基礎骨格）・M1（認証・アカウント）・M2（描画・正式保存）・M3（出品・公開閲覧・タグ検索・お気に入り）・M4（手動入札・自動入札・通知）・M5（落札確定・入金・ダウンロード・定期実行）・M6（安定化・受入）** です。
 
 ## 技術スタック
 
@@ -105,7 +105,7 @@ python main.py                     # http://127.0.0.1:5000
 ### 4. テストとチェック
 
 ```bash
-pytest                                   # 132 件
+pytest                                   # 140 件
 ruff check .
 python tools/check_schema_parity.py      # DATABASE_URL が必要
 python tools/smoke_check.py              # TEST_DATABASE_URL を使う
@@ -280,6 +280,62 @@ python tools/smoke_check.py              # TEST_DATABASE_URL を使う
   スケジューラは持たない。
 - 出品取消・再出品、返金・異議申立て、管理画面は Ver0.5 の対象外。
 - 落札確定後に購入者が支払う実課金は扱わない（ポイント内決済のみ）。
+
+## M6: 安定化・受入
+
+- 全量回帰: pytest 140 件、ruff、スキーマ整合、スモークを実行する。
+- 20 人同時入札のストレステストを MySQL 上で実行する。
+  `tests/test_bid_concurrency.py::test_twenty_concurrent_bidders_keep_balance_and_ledger`
+  が残高の非負性、台帳の連続性、最高価格の一意性を検証する。
+- 受入結果は [docs/acceptance-m6.md](docs/acceptance-m6.md) に、
+  第 5 章・第 8 章との対照、証拠、残存リスクをまとめている。
+- チャージ画面 `/account/charge` は遷移先のみを提供し、Stripe 通信・
+  決済・残高変更を行わない。残高不足時だけ商品詳細から導線を出す。
+- `EVENT_END_AT` を過ぎると新規登録・描画開始・出品を停止する。
+  ログイン・閲覧・ダウンロードは継続する。
+- 描画の IndexedDB 復元、50 操作履歴、レイヤー操作、正式保存は
+  Chrome 実機（CDP）でも確認済み。
+
+## バックアップと復元
+
+`mysqldump` と `instance/uploads` を同じ世代で取得する。DB だけ戻しても
+画像パスが指すファイルが無いとダウンロードできないため、必ず両方を
+セットで保管する。
+
+```bash
+# 取得（DB と画像）
+mysqldump -h 127.0.0.1 -u hew -p \
+  --single-transaction --routines --triggers \
+  --default-character-set=utf8mb4 hew_ver05 \
+  > hew_ver05_$(date -u +%Y%m%d%H%M%S).sql
+tar -C /srv/hew2026/HEW2026_v1.0_Ver0.5_Reimpl \
+  -czf uploads_$(date -u +%Y%m%d%H%M%S).tar.gz instance/uploads
+
+# 復元先を用意（本番 DB へ直接戻さない）
+mysql -u root -p -e "CREATE DATABASE hew_ver05_restore \
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p hew_ver05_restore < hew_ver05_YYYYMMDDHHMMSS.sql
+mkdir -p /tmp/hew_restore_uploads
+tar -C /tmp/hew_restore_uploads -xzf uploads_YYYYMMDDHHMMSS.tar.gz
+```
+
+復元後は次を確認する。
+
+1. `SHOW TABLES` が 14 件（アプリ 13 + `alembic_version`）。
+2. `check_schema_parity.py` を復元先 `DATABASE_URL` で実行し一致する。
+3. `users.point_balance` の合計、`wallet_transactions` の件数・
+   `amount` 合計・`balance_after` 合計が取得元と一致する。
+4. `auctions.status` / `winner_id` / `final_price` が一致する。
+5. `artworks` の `preview_path` / `original_png_path` / `layer_zip_path`
+   のファイルが展開先に存在し、PNG は署名、ZIP は `manifest.json` を
+   読めることを確認する。
+6. 復元先でログイン・商品詳細・ダウンロードを確認してから、
+   一時 DB と一時ディレクトリを削除する。
+
+2026-12-16 の演習では、14 テーブル・全行数・残高合計 7,700pt・
+台帳集計・競売結果・画像 12 件（PNG 8 / ZIP 4、SHA-256 一致）を確認し、
+復元先 DB のスキーマ整合も合格した。詳細は
+[docs/acceptance-m6.md](docs/acceptance-m6.md) を参照する。
 
 ## 運用（落札確定の定期実行）
 

@@ -1040,3 +1040,330 @@ input:focus-visible {
     width: 100%;
   }
 }
+
+/* ============================================================
+   公開閲覧・出品・タグ検索・お気に入り（M3）
+   ============================================================ */
+.home-section {
+  margin: 36px 0;
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.section-head h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.home-search {
+  margin-top: 8px;
+}
+
+.artwork-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.artwork-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.artwork-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.artwork-card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.artwork-thumb {
+  display: block;
+  aspect-ratio: 1 / 1;
+  background: #fff;
+}
+
+.artwork-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.artwork-card-body {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px 14px;
+}
+
+.artwork-card-title {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artwork-card-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.artwork-card-price {
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.artwork-card-end {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.empty-message {
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.tag-filter {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  margin: 8px 0 0;
+}
+
+.tag-filter-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.tag-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tag-chip:has(input:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.tag-chip input {
+  accent-color: var(--accent);
+}
+
+.tag-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.search-head {
+  padding: 16px 0 8px;
+}
+
+.auction-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 28px;
+  align-items: start;
+  margin-top: 8px;
+}
+
+.auction-preview {
+  margin: 0;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.auction-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+.auction-info h1 {
+  margin: 6px 0;
+  font-size: clamp(28px, 4vw, 40px);
+  letter-spacing: -0.02em;
+}
+
+.auction-artist {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.auction-description {
+  white-space: pre-wrap;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+
+.tag-pill {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.auction-facts {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.auction-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+
+.auction-facts dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.auction-facts dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.auction-price {
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.favorite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.bid-box {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 8px;
+}
+
+.bid-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.listing-form-wrap {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.listing-preview {
+  max-width: 360px;
+  margin: 16px 0;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.listing-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.listing-form {
+  margin-top: 16px;
+}
+
+.listing-textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.tag-select,
+.duration-select {
+  border: 0;
+  padding: 0;
+  margin: 0 0 20px;
+}
+
+.favorite-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .auction-detail {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .artwork-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+
+  .section-head {
+    flex-wrap: wrap;
+  }
+
+  .tag-filter {
+    padding: 14px;
+  }
+}

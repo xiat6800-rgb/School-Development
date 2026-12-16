@@ -23,13 +23,16 @@ from flask_login import current_user, login_required
 
 from app.artworks import bp
 from app.constants import (
+    ARTWORK_DRAFT,
     ARTWORK_LISTED,
     ARTWORK_SOLD,
+    AUCTION_DURATIONS,
+    DEFAULT_AUCTION_MINUTES,
     DRAW_DURATION_OPTIONS,
     VISIBILITY_PUBLIC,
 )
 from app.extensions import db
-from app.services import artwork_service
+from app.services import artwork_service, auction_service, tag_service
 from app.services.errors import BusinessError, NotFoundError, PermissionDeniedError
 from app.services.image_service import upload_root
 from app.timeutil import utcnow
@@ -204,6 +207,106 @@ def save_draft(artwork_id: int):
             artwork_id=artwork.id,
             kind="original",
         ),
+    )
+
+
+def _listing_form_data() -> dict:
+    """出品フォームの入力を画面用に取り出す。"""
+    tag_ids = []
+    for raw in request.form.getlist("tag_ids"):
+        try:
+            tag_ids.append(int(raw))
+        except (TypeError, ValueError):
+            continue
+    return {
+        "title": request.form.get("title", ""),
+        "description": request.form.get("description", ""),
+        "tag_ids": tag_ids,
+        "start_price": request.form.get("start_price", "0"),
+        "duration_minutes": request.form.get(
+            "duration_minutes", str(DEFAULT_AUCTION_MINUTES)
+        ),
+    }
+
+
+def _render_listing(artwork, form_data=None, status: int = 200):
+    """出品設定画面を描画する。"""
+    defaults = form_data or {
+        "title": artwork.title,
+        "description": artwork.description or "",
+        "tag_ids": [],
+        "start_price": "0",
+        "duration_minutes": str(DEFAULT_AUCTION_MINUTES),
+    }
+    return (
+        render_template(
+            "artworks/listing.html",
+            artwork=artwork,
+            tags=tag_service.list_tags(),
+            durations=AUCTION_DURATIONS,
+            default_minutes=DEFAULT_AUCTION_MINUTES,
+            form_data=defaults,
+            event_end=current_app.config.get("EVENT_END_AT"),
+        ),
+        status,
+    )
+
+
+@bp.get("/<int:artwork_id>/listing")
+@login_required
+def show_listing_form(artwork_id: int):
+    """作者に出品設定画面を表示する。"""
+    try:
+        artwork = artwork_service.get_owned_artwork(artwork_id, current_user)
+    except NotFoundError:
+        abort(404)
+    except PermissionDeniedError:
+        abort(403)
+
+    if not artwork.is_officially_saved:
+        flash("正式保存が完了していない作品は出品できません。", "error")
+        return redirect(url_for("artworks.show_draft", artwork_id=artwork.id))
+    if artwork.status != ARTWORK_DRAFT:
+        flash("この作品は既に出品済みです。", "warning")
+        return redirect(url_for("artworks.show_draft", artwork_id=artwork.id))
+
+    return _render_listing(artwork)
+
+
+@bp.post("/<int:artwork_id>/listing")
+@login_required
+def publish_auction(artwork_id: int):
+    """出品情報を受け付け、作品を公開して競売を開始する。"""
+    try:
+        artwork = artwork_service.get_owned_artwork(artwork_id, current_user)
+    except NotFoundError:
+        abort(404)
+    except PermissionDeniedError:
+        abort(403)
+
+    try:
+        auction, bonus_created = auction_service.create_auction(
+            current_user,
+            artwork,
+            title=request.form.get("title"),
+            description=request.form.get("description"),
+            tag_ids=request.form.getlist("tag_ids"),
+            start_price=request.form.get("start_price"),
+            duration_minutes=request.form.get("duration_minutes"),
+        )
+        db.session.commit()
+    except BusinessError as error:
+        db.session.rollback()
+        flash(error.message, "error")
+        return _render_listing(
+            artwork, form_data=_listing_form_data(), status=400
+        )
+
+    flash("出品しました。オークションを開始しました。", "success")
+    if bonus_created:
+        flash("初出品ボーナス 300pt を付与しました。", "success")
+    return redirect(
+        url_for("auctions.show_auction_detail", auction_id=auction.id)
     )
 
 

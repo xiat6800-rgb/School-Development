@@ -6,3 +6,54 @@
     {% for error in field.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
   </div>
 {% endmacro %}
+
+{% macro artwork_card(artwork, auction=None) %}
+  {% set target = url_for('auctions.show_auction_detail', auction_id=auction.id) if auction else url_for('main.index') %}
+  <article class="artwork-card">
+    <a class="artwork-card-link" href="{{ target }}">
+      <span class="artwork-thumb">
+        <img
+          src="{{ url_for('artworks.show_artwork_preview', artwork_id=artwork.id) }}"
+          alt="{{ artwork.title or ('作品 #%d' % artwork.id) }}"
+          width="1024"
+          height="1024"
+          loading="lazy"
+        >
+      </span>
+      <span class="artwork-card-body">
+        <span class="artwork-card-title">{{ artwork.title or ("作品 #%d" % artwork.id) }}</span>
+        <span class="artwork-card-meta">{{ artwork.artist.disp_name }}</span>
+        {% if auction %}
+          <span class="artwork-card-price">現在 {{ auction.current_price | points }} pt</span>
+          <span class="artwork-card-end">終了 {{ auction.end_time | jst("%m/%d %H:%M") }}</span>
+        {% endif %}
+      </span>
+    </a>
+  </article>
+{% endmacro %}
+
+{% macro tag_filter(tags, selected_ids) %}
+  <form class="tag-filter" method="get" action="{{ url_for('search.show_search') }}">
+    <fieldset class="tag-filter-fieldset">
+      <legend class="field-label">タグで絞り込む（AND 条件）</legend>
+      <div class="tag-chip-list">
+        {% for tag in tags %}
+          <label class="tag-chip">
+            <input
+              type="checkbox"
+              name="tags"
+              value="{{ tag.id }}"
+              {% if tag.id in selected_ids %}checked{% endif %}
+            >
+            <span>{{ tag.name }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="tag-filter-actions">
+      <button class="button button-small" type="submit">このタグで検索</button>
+      <a class="link-button" href="{{ url_for('search.show_search') }}">条件をクリア</a>
+    </div>
+  </form>
+{% endmacro %}
+

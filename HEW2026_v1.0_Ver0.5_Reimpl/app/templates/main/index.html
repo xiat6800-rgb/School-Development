@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import artwork_card, tag_filter %}
 {% block title %}HEW2026 — 描いて、競って、物語を残す{% endblock %}
 {% block content %}
 <section class="hero">
@@ -18,6 +19,49 @@
       <a class="button" href="{{ url_for('artworks.show_drawing_setup') }}">描き始める</a>
       <a class="button button-ghost" href="{{ url_for('account.show_account') }}">マイページへ</a>
     </div>
+  {% endif %}
+</section>
+
+{% if tags %}
+  <section class="home-search" aria-label="タグ検索">
+    {{ tag_filter(tags, []) }}
+  </section>
+{% endif %}
+
+<section class="home-section" aria-labelledby="active-auctions-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">LIVE AUCTIONS</p>
+      <h2 id="active-auctions-title">開催中のオークション</h2>
+    </div>
+    <a class="link-button" href="{{ url_for('search.show_search') }}">すべて見る</a>
+  </div>
+  {% if active_auctions %}
+    <div class="artwork-grid">
+      {% for auction in active_auctions %}
+        {{ artwork_card(auction.artwork, auction) }}
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-message">開催中のオークションはまだありません。</p>
+  {% endif %}
+</section>
+
+<section class="home-section" aria-labelledby="public-artworks-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">GALLERY</p>
+      <h2 id="public-artworks-title">公開作品</h2>
+    </div>
+  </div>
+  {% if public_artworks %}
+    <div class="artwork-grid">
+      {% for artwork in public_artworks %}
+        {{ artwork_card(artwork, artwork.latest_auction) }}
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-message">公開されている作品はまだありません。</p>
   {% endif %}
 </section>
 
@@ -42,9 +86,9 @@
 <section class="notice">
   <h2>現在の公開状況</h2>
   <p>
-    本リリース（Ver0.5）では、アカウント登録・ログイン・復旧コードによる
-    パスワード再設定・アカウント管理・描画と正式保存までを提供しています。
-    出品・入札は順次公開します。
+    本リリース（Ver0.5）では、アカウント管理・描画と正式保存・出品・
+    公開閲覧・タグ検索・お気に入りまでを提供しています。
+    入札の受付は次のマイルストーンで公開します。
   </p>
 </section>
 {% endblock %}

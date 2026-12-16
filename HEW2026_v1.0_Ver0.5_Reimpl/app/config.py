@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 DEFAULT_DATABASE_URL = (
     "mysql+pymysql://hew:hew@127.0.0.1:3306/hew_ver05?charset=utf8mb4"
@@ -15,6 +17,7 @@ DEFAULT_TEST_DATABASE_URL = (
     "mysql+pymysql://hew:hew@127.0.0.1:3306/hew_ver05_test?charset=utf8mb4"
 )
 DEV_SECRET_KEY = "dev-only-insecure-secret-key"
+JST = ZoneInfo("Asia/Tokyo")
 
 
 def _as_bool(value: str | None, default: bool = False) -> bool:
@@ -30,6 +33,25 @@ def _as_int(value: str | None, default: int) -> int:
         return int(value) if value is not None else default
     except ValueError:
         return default
+
+
+def _as_utc(value: str | None) -> datetime | None:
+    """イベント終了日時を naive UTC に変換する。
+
+    タイムゾーンが無い場合は日本時間として解釈する。未設定なら
+    イベント終了の制限を設けない。
+    """
+    if not value or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip())
+    except ValueError as exc:
+        raise ValueError(
+            "EVENT_END_AT は ISO 8601 形式で指定してください。"
+        ) from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=JST)
+    return parsed.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 class BaseConfig:
@@ -85,6 +107,9 @@ class BaseConfig:
 
         # 保存先のルート。未指定なら create_app で instance/uploads に解決する。
         self.UPLOAD_ROOT = os.environ.get("UPLOAD_ROOT")
+
+        # イベント終了日時（未設定なら出品時の終了時刻制限なし）。
+        self.EVENT_END_AT = _as_utc(os.environ.get("EVENT_END_AT"))
 
 
 class DevelopmentConfig(BaseConfig):

@@ -72,13 +72,19 @@ def create_app(config_name: str | None = None, test_config: dict | None = None):
 
     from app.account import bp as account_bp
     from app.artworks import bp as artworks_bp
+    from app.auctions import bp as auctions_bp
     from app.auth import bp as auth_bp
+    from app.favorites import bp as favorites_bp
     from app.main import bp as main_bp
+    from app.search import bp as search_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(account_bp)
     app.register_blueprint(artworks_bp)
+    app.register_blueprint(auctions_bp)
+    app.register_blueprint(search_bp)
+    app.register_blueprint(favorites_bp)
 
     register_error_handlers(app)
 

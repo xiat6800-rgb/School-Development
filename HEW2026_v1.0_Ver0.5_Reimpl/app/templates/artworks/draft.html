@@ -65,8 +65,16 @@
           </a>
         </div>
 
+        {% if artwork.status == "draft" %}
+          <p class="form-footer">
+            <a class="button" href="{{ url_for('artworks.show_listing_form', artwork_id=artwork.id) }}">
+              出品設定へ進む
+            </a>
+          </p>
+        {% endif %}
+
         <p class="field-hint">
-          保存後の加筆・差し替えはできません。出品設定は次のマイルストーンで追加します。
+          保存後の加筆・差し替えはできません。出品後は画像・レイヤーを変更できません。
         </p>
       </div>
     </div>

@@ -7,7 +7,13 @@
 
 from __future__ import annotations
 
-from app.constants import ARTWORK_MAKING, VISIBILITY_PUBLIC
+from app.constants import (
+    ARTWORK_LISTED,
+    ARTWORK_MAKING,
+    ARTWORK_SOLD,
+    AUCTION_ACTIVE,
+    VISIBILITY_PUBLIC,
+)
 from app.extensions import db
 from app.models.base import (
     TABLE_OPTIONS,
@@ -87,6 +93,28 @@ class Artwork(db.Model):
             and bool(self.original_png_path)
             and bool(self.layer_zip_path)
         )
+
+    @property
+    def is_public(self) -> bool:
+        """ゲストを含めて閲覧できる公開作品かを返す。"""
+        return (
+            self.is_officially_saved
+            and self.visibility == VISIBILITY_PUBLIC
+            and self.status in (ARTWORK_LISTED, ARTWORK_SOLD)
+        )
+
+    @property
+    def active_auction(self):
+        """開催中の競売があれば返す。"""
+        for auction in reversed(self.auctions):
+            if auction.status == AUCTION_ACTIVE:
+                return auction
+        return None
+
+    @property
+    def latest_auction(self):
+        """最後の競売履歴を返す。"""
+        return self.auctions[-1] if self.auctions else None
 
     def __repr__(self) -> str:  # pragma: no cover - デバッグ用
         return f"<Artwork {self.id} {self.status}>"

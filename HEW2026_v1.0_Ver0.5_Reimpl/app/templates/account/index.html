@@ -99,6 +99,99 @@
   </section>
 
   <section class="card">
+    <h2>出品履歴</h2>
+    {% if listings %}
+      <ul class="draft-list">
+        {% for artwork in listings %}
+          {% set auction = artwork.latest_auction %}
+          <li class="draft-list-item">
+            <div>
+              <p class="draft-title">{{ artwork.title }}</p>
+              <p class="draft-meta">
+                {% if artwork.status == "listed" %}出品中{% else %}落札済み{% endif %}
+                {% if auction %}
+                  ・現在 {{ auction.current_price | points }} pt
+                  ・終了 {{ auction.end_time | jst("%m/%d %H:%M") }}
+                {% endif %}
+              </p>
+            </div>
+            {% if auction %}
+              <a class="button button-small button-ghost" href="{{ url_for('auctions.show_auction_detail', auction_id=auction.id) }}">
+                商品詳細
+              </a>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>まだ出品履歴はありません。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>お気に入り作品</h2>
+    {% if artwork_favorites %}
+      <ul class="draft-list">
+        {% for favorite in artwork_favorites %}
+          {% set artwork = favorite.artwork %}
+          <li class="draft-list-item">
+            <div>
+              <p class="draft-title">{{ artwork.title }}</p>
+              <p class="draft-meta">作者：{{ artwork.artist.disp_name }}</p>
+            </div>
+            <div class="favorite-row-actions">
+              {% if artwork.latest_auction %}
+                <a class="button button-small button-ghost" href="{{ url_for('auctions.show_auction_detail', auction_id=artwork.latest_auction.id) }}">
+                  開く
+                </a>
+              {% endif %}
+              <form method="post" action="{{ url_for('favorites.remove_artwork_favorite', artwork_id=artwork.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ url_for('account.show_account') }}">
+                <button class="link-button" type="submit">解除</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>作品のお気に入りはまだありません。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>お気に入りオークション</h2>
+    {% if auction_favorites %}
+      <ul class="draft-list">
+        {% for favorite in auction_favorites %}
+          {% set auction = favorite.auction %}
+          <li class="draft-list-item">
+            <div>
+              <p class="draft-title">{{ auction.artwork.title }}</p>
+              <p class="draft-meta">
+                現在 {{ auction.current_price | points }} pt
+                ・終了 {{ auction.end_time | jst("%m/%d %H:%M") }}
+              </p>
+            </div>
+            <div class="favorite-row-actions">
+              <a class="button button-small button-ghost" href="{{ url_for('auctions.show_auction_detail', auction_id=auction.id) }}">
+                開く
+              </a>
+              <form method="post" action="{{ url_for('favorites.remove_auction_favorite', auction_id=auction.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ url_for('account.show_account') }}">
+                <button class="link-button" type="submit">解除</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>オークションのお気に入りはまだありません。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
     <h2>ボーナス履歴</h2>
     {% if bonus_grants %}
       <table class="data-table">

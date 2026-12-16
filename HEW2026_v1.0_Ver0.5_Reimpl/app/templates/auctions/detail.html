@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}{{ artwork.title }} — HEW2026{% endblock %}
+{% block content %}
+<section class="auction-detail">
+  <div class="auction-visual">
+    <figure class="auction-preview">
+      <img
+        src="{{ url_for('artworks.show_artwork_preview', artwork_id=artwork.id) }}"
+        alt="{{ artwork.title }}"
+        width="1024"
+        height="1024"
+      >
+    </figure>
+  </div>
+
+  <div class="auction-info">
+    <p class="eyebrow">AUCTION #{{ auction.id }}</p>
+    <h1>{{ artwork.title }}</h1>
+    <p class="auction-artist">作者：{{ artwork.artist.disp_name }}</p>
+
+    {% if artwork.description %}
+      <p class="auction-description">{{ artwork.description }}</p>
+    {% endif %}
+
+    {% if artwork.tags %}
+      <ul class="tag-list" aria-label="作品のタグ">
+        {% for tag in artwork.tags %}
+          <li class="tag-pill">{{ tag.name }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <dl class="auction-facts">
+      <div>
+        <dt>現在価格</dt>
+        <dd class="auction-price">{{ auction.current_price | points }} pt</dd>
+      </div>
+      <div>
+        <dt>開始価格</dt>
+        <dd>{{ auction.start_price | points }} pt</dd>
+      </div>
+      <div>
+        <dt>終了日時</dt>
+        <dd>{{ auction.end_time | jst("%Y/%m/%d %H:%M") }}（日本時間）</dd>
+      </div>
+      <div>
+        <dt>状態</dt>
+        <dd>
+          {% if auction.status == "cancelled" %}
+            取消済み
+          {% elif auction.status == "ended" %}
+            終了
+          {% elif auction.end_time <= now %}
+            終了・結果確定待ち
+          {% else %}
+            開催中
+          {% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>最高入札</dt>
+        <dd>
+          {% if highest_bid is not none %}
+            {{ highest_bid | points }} pt
+          {% else %}
+            まだ入札はありません
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+
+    <div class="favorite-actions" aria-label="お気に入り">
+      {% if current_user.is_authenticated %}
+        {% if is_artwork_favorite %}
+          <form method="post" action="{{ url_for('favorites.remove_artwork_favorite', artwork_id=artwork.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="button button-small button-ghost" type="submit">作品のお気に入りを解除</button>
+          </form>
+        {% else %}
+          <form method="post" action="{{ url_for('favorites.add_artwork_favorite', artwork_id=artwork.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="button button-small button-ghost" type="submit">作品をお気に入りに追加</button>
+          </form>
+        {% endif %}
+
+        {% if is_auction_favorite %}
+          <form method="post" action="{{ url_for('favorites.remove_auction_favorite', auction_id=auction.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="button button-small button-ghost" type="submit">オークションのお気に入りを解除</button>
+          </form>
+        {% else %}
+          <form method="post" action="{{ url_for('favorites.add_auction_favorite', auction_id=auction.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="button button-small button-ghost" type="submit">オークションをお気に入りに追加</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <a class="button button-small button-ghost" href="{{ url_for('auth.login', next=request.path) }}">
+          ログインしてお気に入りに追加
+        </a>
+      {% endif %}
+    </div>
+
+    <section class="bid-box" aria-labelledby="bid-title">
+      <h2 id="bid-title">入札</h2>
+      <p class="field-hint">
+        入札の受付は次のマイルストーン（M4）で提供します。現在は価格と履歴のみ確認できます。
+      </p>
+      <form class="bid-form" method="post" action="#" aria-disabled="true">
+        <fieldset disabled>
+          <legend class="field-label">入札額（pt）</legend>
+          <input
+            class="field-input"
+            type="number"
+            name="bid_amount"
+            min="{{ auction.current_price + 1 }}"
+            value="{{ auction.current_price + 1 }}"
+          >
+          <button class="button" type="submit" disabled>入札する（M4 で提供）</button>
+        </fieldset>
+      </form>
+    </section>
+  </div>
+</section>
+
+<section class="home-section" aria-labelledby="bid-history-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">BID HISTORY</p>
+      <h2 id="bid-history-title">入札履歴</h2>
+    </div>
+  </div>
+  {% if bids %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">日時</th>
+          <th scope="col">入札者</th>
+          <th scope="col" class="numeric">金額</th>
+          <th scope="col">種別</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bid in bids %}
+          <tr>
+            <td>{{ bid.created_at | jst("%Y/%m/%d %H:%M:%S") }}</td>
+            <td>{{ bid.bidder.disp_name }}</td>
+            <td class="numeric">{{ bid.bid_amount | points }} pt</td>
+            <td>{% if bid.is_auto_bid %}自動入札{% else %}手動入札{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty-message">まだ入札はありません。</p>
+  {% endif %}
+</section>
+
+<p class="form-footer">
+  <a href="{{ url_for('main.index') }}">トップへ戻る</a>
+</p>
+{% endblock %}

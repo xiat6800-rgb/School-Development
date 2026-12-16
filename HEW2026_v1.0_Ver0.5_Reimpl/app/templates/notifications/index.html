@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}通知 — HEW2026{% endblock %}
+{% block content %}
+<section class="notifications-page">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">NOTIFICATIONS</p>
+      <h1>通知</h1>
+    </div>
+    {% if unread_count %}
+      <form method="post" action="{{ url_for('notifications.mark_all_read') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button-small button-ghost" type="submit">
+          すべて既読にする
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if notifications %}
+    <ul class="notification-list">
+      {% for notification in notifications %}
+        <li class="notification-item{% if not notification.is_read %} is-unread{% endif %}">
+          <div class="notification-body">
+            <p class="notification-meta">
+              {% if notification.notification_type == "bid_received" %}
+                入札
+              {% elif notification.notification_type == "outbid" %}
+                高値更新
+              {% elif notification.notification_type == "auto_bid_stopped" %}
+                自動入札停止
+              {% elif notification.notification_type == "auction_won" %}
+                落札
+              {% elif notification.notification_type == "auction_lost" %}
+                落札結果
+              {% elif notification.notification_type == "auction_no_bid" %}
+                未落札
+              {% elif notification.notification_type == "bonus_granted" %}
+                ボーナス
+              {% else %}
+                お知らせ
+              {% endif %}
+              ／ {{ notification.created_at | jst("%Y/%m/%d %H:%M") }}
+              {% if not notification.is_read %}
+                <span class="unread-badge">未読</span>
+              {% endif %}
+            </p>
+            <h2>{{ notification.title }}</h2>
+            <p class="notification-message">{{ notification.message }}</p>
+          </div>
+          <div class="notification-actions">
+            <form method="post" action="{{ url_for('notifications.mark_read', notification_id=notification.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button button-small button-ghost" type="submit">
+                {% if notification.link_path %}詳細を開く{% else %}既読にする{% endif %}
+              </button>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty-message">通知はまだありません。</p>
+  {% endif %}
+</section>
+{% endblock %}

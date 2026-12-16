@@ -118,7 +118,7 @@ def test_publish_creates_active_auction_and_bonus(client, app):
     html = detail.get_data(as_text=True)
     assert "夕暮れの街" in html
     assert "150" in html
-    assert "入札する（M4 で提供）" in html
+    assert "自分の作品には入札できません" in html
 
 
 def test_default_duration_is_ten_minutes(client, app):

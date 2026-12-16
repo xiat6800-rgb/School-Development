@@ -105,17 +105,28 @@ def test_auction_detail_shows_read_only_information(client, app):
     assert "現在価格" in html
     assert "120" in html
     assert "入札履歴" in html
-    assert "入札する（M4 で提供）" in html
-    assert 'fieldset disabled' in html
+    assert "自分の作品には入札できません" in html
     assert "作品をお気に入りに追加" in html
     assert "オークションをお気に入りに追加" in html
+
+    logout(client)
+    register(client, username="artist02")
+    bidder_view = client.get(f"/auctions/{auction_id}")
+    bidder_html = bidder_view.get_data(as_text=True)
+    assert bidder_view.status_code == 200
+    assert 'id="bid-form"' in bidder_html
+    assert 'name="expected_price"' in bidder_html
+    assert "確認へ" in bidder_html
+    assert "自動入札を設定" in bidder_html
+    assert "作品をお気に入りに追加" in bidder_html
+    assert "オークションをお気に入りに追加" in bidder_html
 
     logout(client)
     guest = client.get(f"/auctions/{auction_id}")
     guest_html = guest.get_data(as_text=True)
     assert guest.status_code == 200
-    assert "ログインしてお気に入りに追加" in guest_html
-    assert "入札する（M4 で提供）" in guest_html
+    assert "ログインして入札する" in guest_html
+    assert "ログインして自動入札を設定" in guest_html
 
 
 def test_auction_detail_hides_draft_and_hidden_artworks(client, app):

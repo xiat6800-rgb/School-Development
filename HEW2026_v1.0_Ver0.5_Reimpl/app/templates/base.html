@@ -20,6 +20,14 @@
           {{ current_user.point_balance | points }}<span class="unit">pt</span>
         </span>
         <a class="nav-link" href="{{ url_for('artworks.show_drawing_setup') }}">描く</a>
+        <a class="nav-link notification-link" href="{{ url_for('notifications.index') }}">
+          通知
+          {% if unread_notification_count %}
+            <span class="nav-badge" aria-label="未読 {{ unread_notification_count }} 件">
+              {{ unread_notification_count }}
+            </span>
+          {% endif %}
+        </a>
         <a class="nav-link" href="{{ url_for('account.show_account') }}">{{ current_user.disp_name }}</a>
         <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

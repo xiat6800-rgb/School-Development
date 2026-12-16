@@ -49,3 +49,14 @@ class ConflictError(BusinessError):
 
     def __init__(self, message: str, *, code: str = "conflict"):
         super().__init__(message, code=code, status_code=409)
+
+
+class InsufficientPointsError(BusinessError):
+    """ポイント残高が不足している。"""
+
+    def __init__(
+        self, message: str = "ポイント残高が不足しています。"
+    ):
+        super().__init__(
+            message, code="insufficient_balance", status_code=400
+        )

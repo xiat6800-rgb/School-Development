@@ -149,8 +149,7 @@ def make_saved_artwork(app, username: str = "artist01", now=None) -> int:
         return artwork.id
 
 
-def create_listed_artwork(
-    app,
+def create_listed_artwork(    app,
     username: str = "artist01",
     *,
     title: str = "公開作品",
@@ -218,3 +217,13 @@ def create_listed_artwork(
         db.session.commit()
         return artwork.id, auction_id
 
+
+def set_user_balance(app, username: str, balance: int) -> None:
+    """テスト用に利用者のポイント残高を設定する。"""
+    from app.extensions import db
+    from app.models.user import User
+
+    with app.app_context():
+        user = User.query.filter_by(username=username).one()
+        user.point_balance = balance
+        db.session.commit()

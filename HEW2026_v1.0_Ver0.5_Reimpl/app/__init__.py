@@ -37,6 +37,17 @@ def create_app(config_name: str | None = None, test_config: dict | None = None):
         )
     os.makedirs(app.config["UPLOAD_ROOT"], exist_ok=True)
 
+    # 入札・返還は行ロックで直列化する。MariaDB の REPEATABLE READ では
+    # ロック取得前の読み取り後に他トランザクションが更新すると 1020 が
+    # 発生するため、MySQL 系では READ COMMITTED を使う。
+    database_uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
+    if not database_uri.startswith("sqlite"):
+        engine_options = dict(
+            app.config.get("SQLALCHEMY_ENGINE_OPTIONS") or {}
+        )
+        engine_options.setdefault("isolation_level", "READ COMMITTED")
+        app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_options
+
     db.init_app(app)
     migrate.init_app(app, db)
     login_manager.init_app(app)
@@ -76,6 +87,7 @@ def create_app(config_name: str | None = None, test_config: dict | None = None):
     from app.auth import bp as auth_bp
     from app.favorites import bp as favorites_bp
     from app.main import bp as main_bp
+    from app.notifications import bp as notifications_bp
     from app.search import bp as search_bp
 
     app.register_blueprint(main_bp)
@@ -85,6 +97,7 @@ def create_app(config_name: str | None = None, test_config: dict | None = None):
     app.register_blueprint(auctions_bp)
     app.register_blueprint(search_bp)
     app.register_blueprint(favorites_bp)
+    app.register_blueprint(notifications_bp)
 
     register_error_handlers(app)
 

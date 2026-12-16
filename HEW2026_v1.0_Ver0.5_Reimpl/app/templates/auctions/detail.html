@@ -61,7 +61,7 @@
         <dt>最高入札</dt>
         <dd>
           {% if highest_bid is not none %}
-            {{ highest_bid | points }} pt
+            {{ highest_bid.bid_amount | points }} pt
           {% else %}
             まだ入札はありません
           {% endif %}
@@ -108,21 +108,183 @@
     <section class="bid-box" aria-labelledby="bid-title">
       <h2 id="bid-title">入札</h2>
       <p class="field-hint">
-        入札の受付は次のマイルストーン（M4）で提供します。現在は価格と履歴のみ確認できます。
+        現在価格 {{ auction.current_price | points }}pt ／
+        最低入札額 {{ min_bid | points }}pt
       </p>
-      <form class="bid-form" method="post" action="#" aria-disabled="true">
-        <fieldset disabled>
-          <legend class="field-label">入札額（pt）</legend>
-          <input
-            class="field-input"
-            type="number"
-            name="bid_amount"
-            min="{{ auction.current_price + 1 }}"
-            value="{{ auction.current_price + 1 }}"
+
+      {% if not current_user.is_authenticated %}
+        <p>
+          <a class="button button-small" href="{{ url_for('auth.login', next=request.path) }}">
+            ログインして入札する
+          </a>
+        </p>
+      {% elif current_user.id == artwork.artist_id %}
+        <p class="field-hint">自分の作品には入札できません。</p>
+      {% elif not can_bid %}
+        <p class="field-hint">
+          このオークションは終了しました。入札は受け付けていません。
+        </p>
+      {% else %}
+        {% if current_user.id == highest_bidder_id %}
+          <p class="bid-notice">
+            あなたが現在の最高入札者です。増額時は差額のみ消費されます。
+          </p>
+        {% endif %}
+        <form
+          id="bid-form"
+          class="bid-form"
+          method="post"
+          action="{{ url_for('auctions.submit_bid', auction_id=auction.id) }}"
+          data-current-price="{{ auction.current_price }}"
+          data-is-top="{{ 'true' if current_user.id == highest_bidder_id else 'false' }}"
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="expected_price" value="{{ auction.current_price }}">
+
+          <div class="bid-step" data-step="input">
+            <label class="field-label" for="bid_amount">入札額（pt）</label>
+            <input
+              class="field-input"
+              id="bid_amount"
+              name="bid_amount"
+              type="number"
+              min="{{ min_bid }}"
+              step="1"
+              value="{{ min_bid }}"
+              required
+            >
+            <p class="field-hint">
+              {{ min_bid | points }}pt 以上。確認画面を経て確定します。
+            </p>
+            <button class="button" type="button" data-action="confirm">
+              確認へ
+            </button>
+          </div>
+
+          <div class="bid-confirm" data-step="confirm" hidden>
+            <p class="bid-confirm-lead">次の内容で入札します。</p>
+            <dl class="confirm-facts">
+              <div>
+                <dt>入札額</dt>
+                <dd data-confirm-amount></dd>
+              </div>
+              <div>
+                <dt>確認時の現在価格</dt>
+                <dd>{{ auction.current_price | points }} pt</dd>
+              </div>
+              <div>
+                <dt>今回の消費ポイント</dt>
+                <dd data-confirm-charge></dd>
+              </div>
+            </dl>
+            <p class="field-hint">
+              確定後は取り消せません。現在価格が変わっている場合は再確認になります。
+            </p>
+            <div class="bid-confirm-actions">
+              <button class="button button-ghost" type="button" data-action="back">
+                戻る
+              </button>
+              <button class="button" type="submit">入札を確定</button>
+            </div>
+          </div>
+        </form>
+        <p class="field-hint" id="bid-live" aria-live="polite"></p>
+        <script src="{{ url_for('static', filename='js/detail.js') }}" defer></script>
+      {% endif %}
+    </section>
+
+    <section class="auto-bid-box" aria-labelledby="auto-bid-title">
+      <h2 id="auto-bid-title">自動入札</h2>
+      <p class="field-hint">
+        上限額まで、他の入札に応じて自動で必要な額だけ競り上げます。
+        上限額全額は確保されません。
+      </p>
+
+      {% if not current_user.is_authenticated %}
+        <p>
+          <a class="button button-small button-ghost" href="{{ url_for('auth.login', next=request.path) }}">
+            ログインして自動入札を設定
+          </a>
+        </p>
+      {% elif current_user.id == artwork.artist_id %}
+        <p class="field-hint">自分の作品には自動入札を設定できません。</p>
+      {% elif not can_bid %}
+        <p class="field-hint">終了したオークションには設定できません。</p>
+      {% else %}
+        {% if my_auto_bid %}
+          <div class="auto-bid-status">
+            <p>
+              設定上限：<strong>{{ my_auto_bid.max_amount | points }} pt</strong>
+              ／
+              {% if my_auto_bid.is_active %}
+                有効
+              {% else %}
+                停止中
+                {% if my_auto_bid.stop_reason == "insufficient_balance" %}
+                  （残高不足）
+                {% elif my_auto_bid.stop_reason == "manual" %}
+                  （手動停止）
+                {% endif %}
+              {% endif %}
+            </p>
+            <p class="field-hint">
+              停止しても受理済みの入札は取り消されません。
+            </p>
+          </div>
+          <form
+            class="auto-bid-form"
+            method="post"
+            action="{{ url_for('auctions.configure_auto_bid', auction_id=auction.id) }}"
           >
-          <button class="button" type="submit" disabled>入札する（M4 で提供）</button>
-        </fieldset>
-      </form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="field-label" for="max_amount">上限額を変更（pt）</label>
+            <input
+              class="field-input"
+              id="max_amount"
+              name="max_amount"
+              type="number"
+              min="{{ min_bid }}"
+              step="1"
+              value="{{ my_auto_bid.max_amount }}"
+              required
+            >
+            <button class="button button-small" type="submit">上限を変更</button>
+          </form>
+          {% if my_auto_bid.is_active %}
+            <form
+              class="auto-bid-stop"
+              method="post"
+              action="{{ url_for('auctions.stop_auto_bid', auction_id=auction.id) }}"
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="link-button" type="submit">自動入札を停止</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <form
+            class="auto-bid-form"
+            method="post"
+            action="{{ url_for('auctions.configure_auto_bid', auction_id=auction.id) }}"
+          >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="field-label" for="max_amount">上限額（pt）</label>
+            <input
+              class="field-input"
+              id="max_amount"
+              name="max_amount"
+              type="number"
+              min="{{ min_bid }}"
+              step="1"
+              value="{{ min_bid }}"
+              required
+            >
+            <p class="field-hint">
+              {{ min_bid | points }}pt 以上。設定直後に条件を満たせば自動で入札します。
+            </p>
+            <button class="button button-small" type="submit">自動入札を設定</button>
+          </form>
+        {% endif %}
+      {% endif %}
     </section>
   </div>
 </section>

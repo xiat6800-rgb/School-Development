@@ -1367,3 +1367,197 @@ input:focus-visible {
     padding: 14px;
   }
 }
+
+/* ============================================================
+   入札・自動入札・通知（M4）
+   ============================================================ */
+[hidden] {
+  display: none !important;
+}
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.notification-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bid-notice {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bid-step {
+  display: grid;
+  gap: 8px;
+}
+
+.bid-confirm {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.bid-confirm-lead {
+  font-weight: 800;
+}
+
+.confirm-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.confirm-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  padding-bottom: 6px;
+}
+
+.confirm-facts dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.confirm-facts dd {
+  margin: 0;
+  font-weight: 800;
+}
+
+.bid-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.auto-bid-box {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.auto-bid-box h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.auto-bid-status {
+  background: #f7f7f5;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.auto-bid-status p {
+  margin: 4px 0;
+}
+
+.auto-bid-form {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.auto-bid-stop {
+  margin-top: 4px;
+}
+
+.notifications-page {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.notification-list {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0;
+  display: grid;
+  gap: 12px;
+}
+
+.notification-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+.notification-item.is-unread {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.notification-body {
+  min-width: 0;
+}
+
+.notification-body h2 {
+  margin: 4px 0 6px;
+  font-size: 17px;
+}
+
+.notification-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.notification-message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.notification-actions {
+  flex-shrink: 0;
+}
+
+.unread-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .notification-item {
+    flex-direction: column;
+  }
+
+  .notification-actions {
+    align-self: flex-end;
+  }
+}

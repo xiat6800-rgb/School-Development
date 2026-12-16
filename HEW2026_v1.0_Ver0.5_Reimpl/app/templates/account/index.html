@@ -54,6 +54,51 @@
   </section>
 
   <section class="card">
+    <h2>下書き</h2>
+    <p class="field-hint">
+      描いた作品は下書きとして保存されます。保存後の加筆はできません。
+    </p>
+    {% if drafts %}
+      <ul class="draft-list">
+        {% for draft in drafts %}
+          <li class="draft-list-item">
+            <div>
+              <p class="draft-title">
+                {{ draft.title or ("無題の作品 #%d" % draft.id) }}
+              </p>
+              <p class="draft-meta">
+                {% if draft.official_saved_at %}
+                  正式保存済み ・ {{ draft.official_saved_at | jst("%Y/%m/%d %H:%M") }}
+                {% elif draft.drawing_session and draft.drawing_session.status == "expired" %}
+                  保存期限切れ（出品不可）
+                {% elif draft.drawing_session and draft.drawing_session.status == "finished" %}
+                  保存待ち（60秒以内）
+                {% else %}
+                  描画中
+                {% endif %}
+              </p>
+            </div>
+            {% if draft.official_saved_at or (draft.drawing_session and draft.drawing_session.status == "expired") %}
+              <a class="button button-small button-ghost" href="{{ url_for('artworks.show_draft', artwork_id=draft.id) }}">
+                詳細
+              </a>
+            {% else %}
+              <a class="button button-small" href="{{ url_for('artworks.show_canvas', artwork_id=draft.id) }}">
+                続きを描く
+              </a>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>まだ下書きはありません。</p>
+    {% endif %}
+    <p class="form-footer">
+      <a class="button" href="{{ url_for('artworks.show_drawing_setup') }}">新しく描く</a>
+    </p>
+  </section>
+
+  <section class="card">
     <h2>ボーナス履歴</h2>
     {% if bonus_grants %}
       <table class="data-table">

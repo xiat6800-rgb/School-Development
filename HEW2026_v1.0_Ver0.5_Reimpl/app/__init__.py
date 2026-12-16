@@ -31,6 +31,11 @@ def create_app(config_name: str | None = None, test_config: dict | None = None):
         app.config.update(test_config)
 
     os.makedirs(app.instance_path, exist_ok=True)
+    if not app.config.get("UPLOAD_ROOT"):
+        app.config["UPLOAD_ROOT"] = os.path.join(
+            app.instance_path, "uploads"
+        )
+    os.makedirs(app.config["UPLOAD_ROOT"], exist_ok=True)
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -66,12 +71,14 @@ def create_app(config_name: str | None = None, test_config: dict | None = None):
         return user
 
     from app.account import bp as account_bp
+    from app.artworks import bp as artworks_bp
     from app.auth import bp as auth_bp
     from app.main import bp as main_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(account_bp)
+    app.register_blueprint(artworks_bp)
 
     register_error_handlers(app)
 

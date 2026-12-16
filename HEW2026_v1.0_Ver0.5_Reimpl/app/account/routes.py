@@ -11,7 +11,7 @@ from flask_login import current_user, login_required
 from app.account import bp
 from app.account.forms import DisplayNameForm, ReissueRecoveryForm
 from app.models.bonus import BonusGrant
-from app.services import auth_service
+from app.services import artwork_service, auth_service
 from app.services.auth_service import format_recovery_code
 from app.services.errors import BusinessError
 
@@ -37,6 +37,7 @@ def _render_account(
             display_form=display_form or DisplayNameForm(obj=current_user),
             reissue_form=reissue_form or ReissueRecoveryForm(),
             bonus_grants=_recent_bonus_grants(),
+            drafts=artwork_service.list_user_drafts(current_user),
         ),
         status,
     )

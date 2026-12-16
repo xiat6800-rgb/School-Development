@@ -15,7 +15,8 @@
     </div>
   {% else %}
     <div class="hero-actions">
-      <a class="button" href="{{ url_for('account.show_account') }}">マイページへ</a>
+      <a class="button" href="{{ url_for('artworks.show_drawing_setup') }}">描き始める</a>
+      <a class="button button-ghost" href="{{ url_for('account.show_account') }}">マイページへ</a>
     </div>
   {% endif %}
 </section>
@@ -42,8 +43,8 @@
   <h2>現在の公開状況</h2>
   <p>
     本リリース（Ver0.5）では、アカウント登録・ログイン・復旧コードによる
-    パスワード再設定・アカウント管理までを提供しています。
-    描画・出品・入札は順次公開します。
+    パスワード再設定・アカウント管理・描画と正式保存までを提供しています。
+    出品・入札は順次公開します。
   </p>
 </section>
 {% endblock %}

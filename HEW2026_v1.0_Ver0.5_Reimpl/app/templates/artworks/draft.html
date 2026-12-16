@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}下書き — HEW2026{% endblock %}
+{% block content %}
+<section class="draft-detail">
+  <p class="eyebrow">DRAFT</p>
+  <h1>下書き</h1>
+  <p class="draw-meta">
+    作品 #{{ artwork.id }} ／
+    {% if state.saved %}
+      正式保存済み（{{ artwork.official_saved_at | jst("%Y/%m/%d %H:%M") }}）
+    {% elif state.expired %}
+      保存猶予が切れました
+    {% elif state.status == "finished" %}
+      描画を固定しました（保存待ち）
+    {% else %}
+      描画中
+    {% endif %}
+  </p>
+
+  {% if state.saved %}
+    <div class="draft-grid">
+      <figure class="draft-preview">
+        <img
+          src="{{ url_for('artworks.show_artwork_preview', artwork_id=artwork.id) }}"
+          alt="作品 #{{ artwork.id }} のプレビュー"
+          width="1024"
+          height="1024"
+        >
+        <figcaption>公開用の画像です。原寸 PNG とレイヤー ZIP は下のボタンから取得できます。</figcaption>
+      </figure>
+
+      <div class="card">
+        <h2>保存内容</h2>
+        <dl class="profile-list">
+          <div>
+            <dt>レイヤー数</dt>
+            <dd>{{ artwork.layer_count }} 枚</dd>
+          </div>
+          <div>
+            <dt>合成 PNG</dt>
+            <dd>{{ (artwork.png_bytes or 0) | points }} bytes</dd>
+          </div>
+          <div>
+            <dt>レイヤー ZIP</dt>
+            <dd>{{ (artwork.zip_bytes or 0) | points }} bytes</dd>
+          </div>
+          <div>
+            <dt>正式保存日時</dt>
+            <dd>{{ artwork.official_saved_at | jst("%Y/%m/%d %H:%M:%S") }}</dd>
+          </div>
+        </dl>
+
+        <div class="download-actions">
+          <a
+            class="button button-small"
+            href="{{ url_for('artworks.download_artwork_asset', artwork_id=artwork.id, kind='original') }}"
+          >
+            原寸 PNG をダウンロード
+          </a>
+          <a
+            class="button button-small button-ghost"
+            href="{{ url_for('artworks.download_artwork_asset', artwork_id=artwork.id, kind='layers') }}"
+          >
+            レイヤー ZIP をダウンロード
+          </a>
+        </div>
+
+        <p class="field-hint">
+          保存後の加筆・差し替えはできません。出品設定は次のマイルストーンで追加します。
+        </p>
+      </div>
+    </div>
+  {% else %}
+    <div class="card">
+      {% if state.expired %}
+        <h2>保存猶予が切れました</h2>
+        <p>
+          期限から60秒以内に正式保存できなかったため、この作品は出品できません。
+          描画内容は端末の IndexedDB に残っている場合があります。描画画面を開き、
+          合成 PNG を端末へ保存してください。
+        </p>
+        <a class="button" href="{{ url_for('artworks.show_canvas', artwork_id=artwork.id) }}">
+          描画画面を開く
+        </a>
+      {% elif state.status == "finished" %}
+        <h2>保存待ちです</h2>
+        <p>
+          描画は固定されています。残り {{ state.grace_remaining_seconds }} 秒以内に
+          正式保存してください。
+        </p>
+        <a class="button" href="{{ url_for('artworks.show_canvas', artwork_id=artwork.id) }}">
+          保存画面へ戻る
+        </a>
+      {% else %}
+        <h2>描画中です</h2>
+        <p>キャンバスに戻って描画を続けてください。</p>
+        <a class="button" href="{{ url_for('artworks.show_canvas', artwork_id=artwork.id) }}">
+          描画を続ける
+        </a>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <p class="form-footer">
+    <a href="{{ url_for('account.show_account') }}">マイページへ戻る</a>
+  </p>
+</section>
+{% endblock %}

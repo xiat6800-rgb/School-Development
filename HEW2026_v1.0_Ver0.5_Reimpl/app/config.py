@@ -67,6 +67,25 @@ class BaseConfig:
             os.environ.get("BONUS_DRAW_POINTS"), 100
         )
 
+        # 描画・画像の制限（5MiB・50MiB は実機検証前の仮上限）
+        self.CANVAS_SIZE = _as_int(os.environ.get("CANVAS_SIZE"), 1024)
+        self.MAX_LAYERS = _as_int(os.environ.get("MAX_LAYERS"), 10)
+        self.MAX_IMAGE_BYTES = _as_int(
+            os.environ.get("MAX_IMAGE_BYTES"), 5 * 1024 * 1024
+        )
+        self.MAX_LAYER_BYTES = _as_int(
+            os.environ.get("MAX_LAYER_BYTES"), 5 * 1024 * 1024
+        )
+        self.MAX_LAYER_TOTAL_BYTES = _as_int(
+            os.environ.get("MAX_LAYER_TOTAL_BYTES"), 50 * 1024 * 1024
+        )
+        self.SAVE_GRACE_SECONDS = _as_int(
+            os.environ.get("SAVE_GRACE_SECONDS"), 60
+        )
+
+        # 保存先のルート。未指定なら create_app で instance/uploads に解決する。
+        self.UPLOAD_ROOT = os.environ.get("UPLOAD_ROOT")
+
 
 class DevelopmentConfig(BaseConfig):
     """ローカル開発用。SECRET_KEY 未設定なら開発専用の値を使う。"""

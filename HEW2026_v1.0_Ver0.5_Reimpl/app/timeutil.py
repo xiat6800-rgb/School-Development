@@ -44,3 +44,9 @@ def jst_now() -> datetime:
 def jst_today() -> date:
     """日本時間の暦日を返す。ボーナスの付与日判定に使う。"""
     return jst_now().date()
+
+
+def jst_date(value: datetime) -> date:
+    """naive UTC の datetime を日本時間の暦日に変換する。"""
+    converted = to_jst(value)
+    return converted.date() if converted is not None else jst_today()

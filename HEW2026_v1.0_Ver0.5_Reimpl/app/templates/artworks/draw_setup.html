@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}描画をはじめる — HEW2026{% endblock %}
+{% block content %}
+<section class="draw-setup">
+  <p class="eyebrow">DRAW</p>
+  <h1>描画時間を選ぶ</h1>
+  <p class="draw-lead">
+    開始すると制限時間は変更できません。時間切れ、または「完成する」を押すと
+    絵が固定され、60秒以内に正式保存します。
+  </p>
+
+  <form method="post" action="{{ url_for('artworks.start_drawing') }}" class="draw-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset class="duration-fieldset">
+      <legend class="field-label">制限時間</legend>
+      <div class="duration-grid">
+        {% for option in duration_options %}
+          <label class="duration-card">
+            <input
+              type="radio"
+              name="duration_seconds"
+              value="{{ option.seconds }}"
+              {% if loop.first %}checked{% endif %}
+            >
+            <span class="duration-value">{{ option.label }}</span>
+            <span class="duration-hint">{{ option.hint }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <div class="warning-box">
+      <h2>描画のルール</h2>
+      <p>キャンバスは {{ canvas_size }}×{{ canvas_size }}px 固定です。端末に合わせて表示だけ縮小します。</p>
+      <p>レイヤーは最大 {{ max_layers }} 枚。元に戻す・やり直すは直近 50 操作まで保持します。</p>
+      <p>正式保存には合成 PNG と全レイヤーの ZIP の両方が必要です。保存後の加筆はできません。</p>
+    </div>
+
+    <button class="button" type="submit">この時間で描き始める</button>
+  </form>
+
+  <p class="form-footer">
+    <a href="{{ url_for('account.show_account') }}">マイページへ戻る</a>
+  </p>
+</section>
+{% endblock %}

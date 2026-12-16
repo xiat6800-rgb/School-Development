@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import struct
+import zlib
 
 DEFAULT_PASSWORD = "password123"
 
@@ -52,3 +54,31 @@ def login(
 def logout(client):
     """ログアウトする。"""
     return client.post("/auth/logout", follow_redirects=True)
+
+
+def _png_chunk(tag: bytes, data: bytes) -> bytes:
+    crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+
+def solid_png(
+    width: int = 1024, height: int = 1024, rgb: tuple[int, int, int] = (255, 255, 255)
+) -> bytes:
+    """単色塗りの PNG を生成する（描画テスト用）。"""
+    row = b"\x00" + bytes(rgb) * width
+    raw = row * height
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", header)
+        + _png_chunk(b"IDAT", zlib.compress(raw))
+        + _png_chunk(b"IEND", b"")
+    )
+
+
+def png_with_padding(extra_bytes: int, **kwargs) -> bytes:
+    """PNG の末尾に余分なバイトを付けたデータ（容量超過テスト用）。
+
+    PNG の署名と IHDR は有効なままなので、容量判定だけを試せる。
+    """
+    return solid_png(**kwargs) + b"\x00" * extra_bytes

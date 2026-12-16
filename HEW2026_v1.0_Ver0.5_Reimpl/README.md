@@ -3,8 +3,8 @@
 `設計・要件/` の Ver0.5 仕様に沿って、Flask で一から実装し直したものです。
 既存の `HEW2026_v1.0_MiniMaxCode_xhigh/` と `high/` には手を入れていません。
 
-現在の到達点は **M0（基礎骨格）と M1（認証・アカウント）** です。
-描画・出品・入札・検索・お気に入り・通知は後続マイルストーンで追加します。
+現在の到達点は **M0（基礎骨格）・M1（認証・アカウント）・M2（描画・正式保存）** です。
+出品・入札・検索・お気に入り・通知は後続マイルストーンで追加します。
 
 ## 技術スタック
 
@@ -36,10 +36,13 @@ HEW2026_v1.0_Ver0.5_Reimpl/
 │   ├── models/                 # 13 モデル
 │   ├── auth/                   # 登録・ログイン・ログアウト・復旧コード
 │   ├── account/                # マイページ・表示名・復旧コード再発行
+│   ├── artworks/               # 描画時間選択・キャンバス・正式保存・下書き
 │   ├── main/                   # トップ・healthz
-│   ├── services/               # auth_service / point_service
+│   ├── services/               # auth / point / image / layer / artwork
 │   ├── templates/
-│   └── static/css/app.css
+│   └── static/
+│       ├── css/app.css
+│       └── js/canvas.js        # Canvas 描画・レイヤー・IndexedDB
 ├── migrations/                 # Alembic（0001 がベースライン）
 ├── DB-deploy/deploy.sql        # マイグレーションと等価な DDL
 ├── tests/                      # pytest
@@ -78,6 +81,10 @@ cp .env.example .env             # SECRET_KEY と接続先を環境に合わせ�
 開発専用の固定値にフォールバックし、本番（`FLASK_ENV=production`）では
 起動時に `RuntimeError` で停止します。
 
+画像は既定で `instance/uploads/`（Git 管理外）へ保存します。
+`UPLOAD_ROOT` を設定すると別のディレクトリへ切り替えられます。
+`previews/`・`originals/`・`layers/` を分離し、いずれも static 配下には置きません。
+
 ### 3. スキーマと初期データ
 
 ```bash
@@ -94,7 +101,7 @@ python main.py                     # http://127.0.0.1:5000
 ### 4. テストとチェック
 
 ```bash
-pytest                                   # 38 件
+pytest                                   # 68 件
 ruff check .
 python tools/check_schema_parity.py      # DATABASE_URL が必要
 python tools/smoke_check.py              # TEST_DATABASE_URL を使う
@@ -118,6 +125,38 @@ python tools/smoke_check.py              # TEST_DATABASE_URL を使う
   `wallet_transactions.idempotency_key` の一意制約で二重付与を防止。
 - CSRF: Flask-WTF を全 POST に適用。テスト時のみ設定で無効化。
 - エラー: 400（CSRF 失効を含む）・403・404・500 の日本語ページ。
+
+## 実装済みの範囲（M2）
+
+- 描画時間: 10秒・30秒・1分・5分。開始時にサーバーで `started_at` と
+  `deadline_at` を記録し、開始後に変更する経路は用意しない。
+- キャンバス: 1,024×1,024px 固定。レイヤーは最大 10 枚で、追加・削除・
+  並び替え・表示切替・不透明度変更ができる。
+- 履歴: 元に戻す・やり直すは作品全体で直近 50 操作。ペンストロークに加え、
+  レイヤー操作も履歴に含める。
+- 一時保存: ペンを離した時点とレイヤー操作完了時に、作品 ID・期限・
+  レイヤー画像・履歴を IndexedDB へ保存する。同じブラウザの再読み込みで復元する。
+- 固定: 期限到達または「完成する」で描画を固定し、以後の加筆を禁止する。
+  サーバーは期限から 60 秒の保存猶予だけ再送を受け付ける。
+- 正式保存: 合成 PNG・各レイヤー PNG・manifest を multipart で送信する。
+  サーバーで 1,024×1,024px、合成 PNG 5MiB、各レイヤー 5MiB、
+  展開後合計 50MiB、レイヤー 1〜10 枚を検証する。
+- 保存先: `previews/`（公開用）・`originals/`（原寸）・`layers/`（ZIP）へ
+  UUID 名で保存する。ZIP はサーバーが構築し、manifest を含み、編集履歴を含まない。
+- 正式保存の成立: PNG と ZIP の両方を書き終えた時点で `official_saved_at` を
+  記録する。片方でも失敗した場合は未保存のままファイルを後片付けする。
+- 描画ボーナス: 正式保存成功で 100pt。日本時間の暦日で 1 日 1 回、
+  `bonus_grants.scope_key` により再送・別作品でも重複付与しない。
+- 猶予切れ: 出品不可・ボーナスなし。描画画面から合成 PNG を端末へ保存できる。
+- ダウンロード: 原寸 PNG とレイヤー ZIP は作者本人のみ（落札者の許可は M5 で追加）。
+- 下書き: マイページに一覧を表示し、作者だけが詳細を閲覧できる。
+
+### M2 の既知の制限
+
+- `previews/` は現段階では合成 PNG の複製を保存する。縮小画像の生成は
+  公開画面を実装するマイルストーンで追加する。
+- 出品設定・出品・入札は未実装のため、保存済み作品は下書き一覧までとなる。
+- 期限後の加筆を完全に検出する仕組みは仕様どおり設けていない（クライアント側で固定）。
 
 ## スキーマの方針
 

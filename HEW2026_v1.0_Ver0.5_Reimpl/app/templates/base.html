@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}HEW2026{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head_extra %}{% endblock %}
 </head>
 <body>
   <a class="skip-link" href="#main">本文へスキップ</a>
@@ -18,6 +19,7 @@
         <span class="balance" aria-label="所持ポイント">
           {{ current_user.point_balance | points }}<span class="unit">pt</span>
         </span>
+        <a class="nav-link" href="{{ url_for('artworks.show_drawing_setup') }}">描く</a>
         <a class="nav-link" href="{{ url_for('account.show_account') }}">{{ current_user.disp_name }}</a>
         <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

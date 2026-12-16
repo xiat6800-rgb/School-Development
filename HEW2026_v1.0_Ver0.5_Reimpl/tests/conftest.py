@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -57,10 +59,12 @@ def _truncate_all(app) -> None:
 
 @pytest.fixture(scope="session")
 def app():
-    """テスト設定のアプリ。"""
-    application = create_app("testing")
+    """テスト設定のアプリ。画像は一時ディレクトリへ保存する。"""
+    upload_root = tempfile.mkdtemp(prefix="hew_ver05_uploads_")
+    application = create_app("testing", {"UPLOAD_ROOT": upload_root})
     _reset_schema(application)
     yield application
+    shutil.rmtree(upload_root, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)

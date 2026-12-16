@@ -1,0 +1,150 @@
+# HEW2026 Ver0.5 再実装
+
+`設計・要件/` の Ver0.5 仕様に沿って、Flask で一から実装し直したものです。
+既存の `HEW2026_v1.0_MiniMaxCode_xhigh/` と `high/` には手を入れていません。
+
+現在の到達点は **M0（基礎骨格）と M1（認証・アカウント）** です。
+描画・出品・入札・検索・お気に入り・通知は後続マイルストーンで追加します。
+
+## 技術スタック
+
+| 区分 | 採用 |
+| --- | --- |
+| 言語 | Python 3.13 |
+| Web | Flask 3.1（Application Factory + Blueprint） |
+| ORM | Flask-SQLAlchemy 3.1 / SQLAlchemy 2.0 |
+| マイグレーション | Flask-Migrate / Alembic |
+| 認証 | Flask-Login、Werkzeug のパスワードハッシュ |
+| CSRF | Flask-WTF（全 POST に適用） |
+| DB | MySQL 8 / MariaDB（InnoDB、utf8mb4） |
+| 画面 | Jinja2 + 純粋な Vanilla JS / CSS（CDN・外部フォント・Node ビルドなし） |
+| テスト | pytest |
+
+## ディレクトリ構成
+
+```text
+HEW2026_v1.0_Ver0.5_Reimpl/
+├── main.py                     # 開発サーバー起動
+├── app/
+│   ├── __init__.py             # create_app、Blueprint・CLI・エラー登録
+│   ├── config.py               # 開発 / テスト / 本番の設定
+│   ├── extensions.py           # db / migrate / login_manager / csrf
+│   ├── errors.py               # 400・403・404・500 の共通ハンドラ
+│   ├── timeutil.py             # UTC 保存・JST 表示
+│   ├── constants.py            # 状態値・上限・ボーナス量
+│   ├── commands.py             # seed-tags / seed-users
+│   ├── models/                 # 13 モデル
+│   ├── auth/                   # 登録・ログイン・ログアウト・復旧コード
+│   ├── account/                # マイページ・表示名・復旧コード再発行
+│   ├── main/                   # トップ・healthz
+│   ├── services/               # auth_service / point_service
+│   ├── templates/
+│   └── static/css/app.css
+├── migrations/                 # Alembic（0001 がベースライン）
+├── DB-deploy/deploy.sql        # マイグレーションと等価な DDL
+├── tests/                      # pytest
+├── tools/
+│   ├── check_schema_parity.py  # モデル・DB・deploy.sql の整合チェック
+│   └── smoke_check.py          # 主要導線の通貫チェック
+├── requirements.txt / requirements-dev.txt
+├── pytest.ini / pyproject.toml
+└── .env.example
+```
+
+## セットアップ
+
+### 1. データベース
+
+MySQL 8 または MariaDB で、開発用とテスト用の 2 つのデータベースを用意します。
+
+```sql
+CREATE DATABASE hew_ver05 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE hew_ver05_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'hew'@'localhost' IDENTIFIED BY 'hew';
+GRANT ALL PRIVILEGES ON hew_ver05.* TO 'hew'@'localhost';
+GRANT ALL PRIVILEGES ON hew_ver05_test.* TO 'hew'@'localhost';
+```
+
+### 2. Python 環境
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+cp .env.example .env             # SECRET_KEY と接続先を環境に合わせる
+```
+
+`.env` は Git 管理外です。`SECRET_KEY` を設定しない場合、開発環境では
+開発専用の固定値にフォールバックし、本番（`FLASK_ENV=production`）では
+起動時に `RuntimeError` で停止します。
+
+### 3. スキーマと初期データ
+
+```bash
+flask --app main db upgrade        # 13 テーブルを作成
+flask --app main seed-tags         # 初期タグ
+flask --app main seed-users        # 開発用ユーザー（artist01 / artist02）
+python main.py                     # http://127.0.0.1:5000
+```
+
+`DB-deploy/deploy.sql` を使う場合は、空のデータベースに対して
+`mysql -u hew -p hew_ver05 < DB-deploy/deploy.sql` を実行し、
+`flask --app main db stamp head` でマイグレーション適用済みとして記録します。
+
+### 4. テストとチェック
+
+```bash
+pytest                                   # 38 件
+ruff check .
+python tools/check_schema_parity.py      # DATABASE_URL が必要
+python tools/smoke_check.py              # TEST_DATABASE_URL を使う
+```
+
+テストは `TEST_DATABASE_URL`（既定 `hew_ver05_test`）に対して、
+実際の Alembic マイグレーションを適用してから実行します。
+各テストの前後で全テーブルを TRUNCATE するため、開発 DB のデータは触りません。
+
+## 実装済みの範囲（M1）
+
+- 登録: ユーザー名は小文字に正規化して一意。表示名の初期値は `user{id}`。
+- パスワード: Werkzeug でハッシュ化。8〜128 文字。
+- 復旧コード: 登録時に一度だけ表示し、サーバーにはハッシュのみ保存。
+  ユーザー名＋コードでパスワード再設定。使用したコードは無効化。
+- ログイン中の再発行: 現在のパスワード確認が必須。旧コードは無効化。
+- セッション失効: `users.auth_version` を `{id}:{version}` 形式の
+  セッション識別子に含め、パスワード再設定で旧セッションをすべて無効化。
+- アカウント: 表示名の編集、所持ポイント、ボーナス履歴の表示。
+- 登録ボーナス: 1,000pt を 1 アカウント 1 回。`bonus_grants.scope_key` と
+  `wallet_transactions.idempotency_key` の一意制約で二重付与を防止。
+- CSRF: Flask-WTF を全 POST に適用。テスト時のみ設定で無効化。
+- エラー: 400（CSRF 失効を含む）・403・404・500 の日本語ページ。
+
+## スキーマの方針
+
+- 13 モデル: `User` / `Artwork` / `DrawingSession` / `Auction` / `Bid` /
+  `AutoBidSetting` / `WalletTransaction` / `BonusGrant` / `Notification` /
+  `Tag` / `ArtworkTag` / `AuctionFavorite`（`bookmarks`） /
+  `ArtworkFavorite`（`artwork_bookmarks`）。
+- 状態は VARCHAR + `app/constants.py` の定数で扱う（ENUM 不使用）。
+- `wallet_transactions.idempotency_key`、`bonus_grants.scope_key`、
+  `notifications.dedupe_key` は一意。
+- 同一作品の同時開催は、`status='active'` のときだけ `artwork_id` を返す
+  生成列 `auctions.active_artwork_key` の一意制約で DB 側から保証。
+  再出品の履歴は `UNIQUE(artwork_id, attempt_no)` で保持。
+- `bids` は同一競売に複数行を保存できる（`auction_id` は一意でない）。
+- `users.point_balance` は UNSIGNED。残高更新と履歴は同一トランザクション。
+- 日時は UTC の naive datetime で保存し、表示時に `Asia/Tokyo` へ変換
+  （`app.timeutil`、Jinja フィルタ `jst`）。
+- 描画の開始・期限・保存猶予は仕様の `draw_*` 列を
+  `drawing_sessions`（1 作品 1 件）として分離して保持する。
+
+## スコープ外（Ver0.5 でも対象外）
+
+実課金・Stripe、NFT、ライブ配信とコメント、管理画面、出品取消・再出品の
+画面操作、メール通知。これらは仕様決定事項で対象外とされています。
+
+## CI
+
+`.github/workflows/ci.yml` が新実装だけを対象に、MySQL 8 サービス上で
+Ruff・マイグレーション・スキーマ整合・スモークチェック・pytest を実行します。
+既存の `.github/ci.yml` と、他実装のディレクトリには影響しません。

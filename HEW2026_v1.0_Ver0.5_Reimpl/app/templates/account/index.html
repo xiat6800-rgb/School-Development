@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}マイページ — HEW2026{% endblock %}
+{% block content %}
+<section class="account-header">
+  <div>
+    <p class="eyebrow">MY PAGE</p>
+    <h1>{{ current_user.disp_name }}</h1>
+    <p class="account-username">@{{ current_user.username }}</p>
+  </div>
+  <div class="balance-card">
+    <p class="balance-label">所持ポイント</p>
+    <p class="balance-value">{{ current_user.point_balance | points }}<span class="unit">pt</span></p>
+  </div>
+</section>
+
+<div class="account-grid">
+  <section class="card">
+    <h2>プロフィール</h2>
+    <dl class="profile-list">
+      <div>
+        <dt>ユーザー名</dt>
+        <dd>{{ current_user.username }}</dd>
+      </div>
+      <div>
+        <dt>表示名</dt>
+        <dd>{{ current_user.disp_name }}</dd>
+      </div>
+      <div>
+        <dt>登録日</dt>
+        <dd>{{ current_user.created_at | jst("%Y/%m/%d") }}</dd>
+      </div>
+    </dl>
+
+    <h3>表示名の変更</h3>
+    <form method="post" action="{{ url_for('account.update_display_name') }}" novalidate>
+      {{ display_form.hidden_tag() }}
+      {{ render_field(display_form.disp_name, hint="50文字以内。あとからいつでも変更できます。") }}
+      <button class="button" type="submit">表示名を更新</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>復旧コード</h2>
+    <p>
+      パスワードを忘れたときに使うコードです。現在のパスワードを確認したうえで再発行できます。
+      再発行すると以前のコードは無効になります。
+    </p>
+    <form method="post" action="{{ url_for('account.regenerate_recovery_code') }}" novalidate>
+      {{ reissue_form.hidden_tag() }}
+      {{ render_field(reissue_form.password) }}
+      <button class="button button-ghost" type="submit">復旧コードを再発行</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>ボーナス履歴</h2>
+    {% if bonus_grants %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">日付</th>
+            <th scope="col">種類</th>
+            <th scope="col" class="numeric">ポイント</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for grant in bonus_grants %}
+            <tr>
+              <td>{{ grant.created_at | jst("%Y/%m/%d %H:%M") }}</td>
+              <td>
+                {% if grant.bonus_type == "signup" %}登録ボーナス
+                {% elif grant.bonus_type == "first_listing" %}初出品ボーナス
+                {% elif grant.bonus_type == "daily_draw" %}描画ボーナス
+                {% else %}{{ grant.bonus_type }}{% endif %}
+              </td>
+              <td class="numeric">+{{ grant.amount | points }} pt</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="field-hint">ボーナスの量・条件・回数は仮の値です。今後変更する場合があります。</p>
+    {% else %}
+      <p>まだボーナスの付与履歴はありません。</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}新規登録 — HEW2026{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>新規登録</h1>
+  <p class="form-lead">
+    ユーザー名とパスワードだけで登録できます。メールアドレスは使用しません。
+  </p>
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ render_field(form.username, hint="3〜20文字の半角英小文字・数字・アンダースコア。大文字は小文字として扱います。") }}
+    {{ render_field(form.password, hint="8文字以上で入力してください。") }}
+    {{ render_field(form.password_confirm) }}
+    <button class="button button-block" type="submit">登録する</button>
+  </form>
+
+  <div class="warning-box">
+    <h2>復旧コードについて</h2>
+    <p>
+      登録直後に復旧コードを一度だけ表示します。サーバーにはハッシュだけを保存するため、
+      あとから確認することはできません。
+    </p>
+    <p>
+      パスワードと復旧コードの両方を失った場合は、アカウントを復旧できません。
+      必ず安全な場所に控えてください。
+    </p>
+  </div>
+
+  <p class="form-footer">
+    すでにアカウントをお持ちの方は
+    <a href="{{ url_for('auth.login') }}">ログイン</a>へ。
+  </p>
+</div>
+{% endblock %}

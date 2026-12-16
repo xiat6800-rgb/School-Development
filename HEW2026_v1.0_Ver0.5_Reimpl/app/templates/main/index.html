@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}HEW2026 — 描いて、競って、物語を残す{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">DRAW. LIST. BID.</p>
+  <h1>一枚の絵に、<br>次の物語を。</h1>
+  <p class="hero-lead">
+    制限時間のなかで描き、ポイントで競り合うオンライン・アートオークション。
+    描いた作品はあなたの物語として公開されます。
+  </p>
+  {% if not current_user.is_authenticated %}
+    <div class="hero-actions">
+      <a class="button" href="{{ url_for('auth.register') }}">はじめる（新規登録）</a>
+      <a class="button button-ghost" href="{{ url_for('auth.login') }}">ログイン</a>
+    </div>
+  {% else %}
+    <div class="hero-actions">
+      <a class="button" href="{{ url_for('account.show_account') }}">マイページへ</a>
+    </div>
+  {% endif %}
+</section>
+
+<section class="feature-grid" aria-label="サービスの流れ">
+  <article class="feature-card">
+    <p class="feature-step">01 / DRAW</p>
+    <h2>時間内に描く</h2>
+    <p>10秒・30秒・1分・5分から制限時間を選び、キャンバスで作品を仕上げます。</p>
+  </article>
+  <article class="feature-card">
+    <p class="feature-step">02 / LIST</p>
+    <h2>作品を出品する</h2>
+    <p>タグと開始価格を設定して公開。出品と同時に競売が始まります。</p>
+  </article>
+  <article class="feature-card">
+    <p class="feature-step">03 / BID</p>
+    <h2>ポイントで競る</h2>
+    <p>所持ポイントで入札。落札した作品は原寸データをダウンロードできます。</p>
+  </article>
+</section>
+
+<section class="notice">
+  <h2>現在の公開状況</h2>
+  <p>
+    本リリース（Ver0.5）では、アカウント登録・ログイン・復旧コードによる
+    パスワード再設定・アカウント管理までを提供しています。
+    描画・出品・入札は順次公開します。
+  </p>
+</section>
+{% endblock %}

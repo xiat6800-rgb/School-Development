@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}復旧コード — HEW2026{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>復旧コード</h1>
+  <p class="form-lead">
+    このコードは<strong>一度だけ</strong>表示されます。安全な場所に控えてください。
+  </p>
+
+  <p class="recovery-code" aria-label="復旧コード">{{ recovery_code }}</p>
+
+  <div class="warning-box">
+    <h2>大切な注意</h2>
+    <p>サーバーにはハッシュだけを保存するため、この画面を閉じると再表示できません。</p>
+    <p>
+      パスワードと復旧コードの両方を失った場合は、アカウントを復旧できません。
+      ログイン中はアカウント画面から、現在のパスワードを確認して再発行できます。
+    </p>
+  </div>
+
+  <a class="button button-block" href="{{ url_for('account.show_account') }}">控えました。マイページへ</a>
+</div>
+{% endblock %}

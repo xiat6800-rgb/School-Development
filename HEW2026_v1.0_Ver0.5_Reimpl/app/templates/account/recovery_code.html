@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}復旧コードの再発行 — HEW2026{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>新しい復旧コード</h1>
+  <p class="form-lead">
+    新しいコードを発行しました。<strong>一度だけ</strong>表示されます。
+    以前のコードは無効になっています。
+  </p>
+
+  <p class="recovery-code" aria-label="新しい復旧コード">{{ recovery_code }}</p>
+
+  <div class="warning-box">
+    <h2>大切な注意</h2>
+    <p>この画面を離れると、同じコードを再表示することはできません。</p>
+    <p>パスワードと復旧コードの両方を失った場合は、アカウントを復旧できません。</p>
+  </div>
+
+  <a class="button button-block" href="{{ url_for('account.show_account') }}">控えました。マイページへ</a>
+</div>
+{% endblock %}

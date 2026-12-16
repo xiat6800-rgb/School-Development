@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}サーバーエラー — HEW2026{% endblock %}
+{% block content %}
+<div class="form-card error-card">
+  <p class="error-code">500</p>
+  <h1>サーバーエラーが発生しました</h1>
+  <p>{{ message }}</p>
+  <a class="button" href="{{ url_for('main.index') }}">トップへ戻る</a>
+</div>
+{% endblock %}

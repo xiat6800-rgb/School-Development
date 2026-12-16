@@ -1,0 +1,8 @@
+{% macro render_field(field, hint=None) %}
+  <div class="field{% if field.errors %} field-invalid{% endif %}">
+    {{ field.label(class="field-label") }}
+    {{ field(class="field-input") }}
+    {% if hint %}<p class="field-hint">{{ hint }}</p>{% endif %}
+    {% for error in field.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+  </div>
+{% endmacro %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}パスワードの再設定 — HEW2026{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>パスワードの再設定</h1>
+  <p class="form-lead">
+    ユーザー名と復旧コードを入力すると、新しいパスワードを設定できます。
+    使用した復旧コードは無効になります。
+  </p>
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ render_field(form.username) }}
+    {{ render_field(form.recovery_code, hint="ハイフンは省略できます。") }}
+    {{ render_field(form.password, hint="8文字以上で入力してください。") }}
+    {{ render_field(form.password_confirm) }}
+    <button class="button button-block" type="submit">パスワードを再設定する</button>
+  </form>
+
+  <p class="form-footer">
+    復旧コードも失った場合は、アカウントを復旧できません。
+    <a href="{{ url_for('auth.login') }}">ログインへ戻る</a>
+  </p>
+</div>
+{% endblock %}

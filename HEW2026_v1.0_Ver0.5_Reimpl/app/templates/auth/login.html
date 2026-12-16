@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}ログイン — HEW2026{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>ログイン</h1>
+  <p class="form-lead">ユーザー名とパスワードを入力してください。</p>
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ render_field(form.username) }}
+    {{ render_field(form.password) }}
+    <button class="button button-block" type="submit">ログイン</button>
+  </form>
+
+  <p class="form-footer">
+    パスワードを忘れた方は
+    <a href="{{ url_for('auth.reset_password') }}">復旧コードで再設定</a>できます。
+  </p>
+  <p class="form-footer">
+    アカウントをお持ちでない方は
+    <a href="{{ url_for('auth.register') }}">新規登録</a>へ。
+  </p>
+</div>
+{% endblock %}

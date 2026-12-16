@@ -1,0 +1,73 @@
+name: HEW2026 Ver0.5 Reimpl CI
+
+on:
+  push:
+    paths:
+      - "HEW2026_v1.0_Ver0.5_Reimpl/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "HEW2026_v1.0_Ver0.5_Reimpl/**"
+      - ".github/workflows/ci.yml"
+
+jobs:
+  lint-and-test:
+    name: Lint + Test（Ver0.5 再実装）
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_DATABASE: hew_ver05
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+
+    defaults:
+      run:
+        working-directory: HEW2026_v1.0_Ver0.5_Reimpl
+
+    env:
+      SECRET_KEY: ci-only-secret-key
+      DATABASE_URL: mysql+pymysql://root:@127.0.0.1:3306/hew_ver05?charset=utf8mb4
+      TEST_DATABASE_URL: mysql+pymysql://root:@127.0.0.1:3306/hew_ver05_test?charset=utf8mb4
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: HEW2026_v1.0_Ver0.5_Reimpl/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Create test database
+        run: |
+          mysql -h 127.0.0.1 -u root -e \
+            "CREATE DATABASE IF NOT EXISTS hew_ver05_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Apply migrations
+        run: flask --app main db upgrade
+
+      - name: Schema parity
+        run: python tools/check_schema_parity.py
+
+      - name: Smoke check
+        run: python tools/smoke_check.py
+
+      - name: Test
+        run: pytest

@@ -7,7 +7,6 @@ HEW2026 チームプロジェクトの共有リポジトリ。複数の AI ツ�
 | パス | 内容 |
 | --- | --- |
 | `設計・要件/` | 要件定義書（日本語） |
-| `HEW2026_v1.0_MiniMaxCode_high/` | MiniMax Code + MiniMax M3.1 Flash 実装（v1.0、Ver0.5 範囲） |
 | `HEW2026_v1.0_MiniMaxCode_xhigh/` | 上記の xhigh 版（データモデル刷新、既定 DB は MySQL） |
 | `docs/` | 並行開発の要求書・進行メモ |
 | `系统组成.txt` | 構成メモ |

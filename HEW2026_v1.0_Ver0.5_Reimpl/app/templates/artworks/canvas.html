@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}描画 — HEW2026{% endblock %}
+{% block head_extra %}
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+{% endblock %}
+{% block content %}
+<section
+  id="drawing-app"
+  class="draw-screen"
+  data-artwork-id="{{ artwork.id }}"
+  data-canvas-size="{{ canvas_size }}"
+  data-max-layers="{{ max_layers }}"
+  data-deadline="{{ deadline_iso }}"
+  data-server-now="{{ server_now_iso }}"
+  data-grace-until="{{ grace_until_iso }}"
+  data-grace-seconds="{{ save_grace_seconds }}"
+  data-can-draw="{{ 'true' if state.can_draw else 'false' }}"
+  data-can-save="{{ 'true' if state.can_save else 'false' }}"
+  data-status="{{ state.status or '' }}"
+  data-saved="{{ 'true' if state.saved else 'false' }}"
+  data-finish-url="{{ url_for('artworks.finish_drawing', artwork_id=artwork.id) }}"
+  data-save-url="{{ url_for('artworks.save_draft', artwork_id=artwork.id) }}"
+  data-draft-url="{{ url_for('artworks.show_draft', artwork_id=artwork.id) }}"
+  data-csrf-token="{{ csrf_token() }}"
+>
+  <header class="draw-head">
+    <div>
+      <p class="eyebrow">DRAWING</p>
+      <h1>作品を描く</h1>
+      <p class="draw-meta">
+        制限時間 {{ session.duration_seconds }}秒 ／
+        期限 {{ session.deadline_at | jst("%H:%M:%S") }}（日本時間）
+      </p>
+    </div>
+    <div class="draw-head-actions">
+      <p id="drawing-timer" class="draw-timer" role="timer" aria-live="off">--:--</p>
+      <button id="finish-button" class="button button-small" type="button">
+        完成する
+      </button>
+    </div>
+  </header>
+
+  <p id="drawing-status" class="draw-status" role="status" aria-live="polite">
+    {% if state.saved %}
+      この作品は正式保存済みです。
+    {% elif state.expired %}
+      保存猶予が切れました。この作品は出品できません。端末への保存だけ利用できます。
+    {% elif state.can_save %}
+      完成しました。60秒以内に正式保存してください。
+    {% elif state.status == "finished" %}
+      描画を固定しました。
+    {% else %}
+      描画中です。ペンを離すと一時保存されます。
+    {% endif %}
+  </p>
+
+  <div class="draw-layout">
+    <aside class="draw-side layer-panel" aria-label="レイヤー">
+      <div class="panel-head">
+        <h2>レイヤー</h2>
+        <button id="add-layer" class="button button-small button-ghost" type="button">
+          ＋ 追加
+        </button>
+      </div>
+      <ol id="layer-list" class="layer-list"></ol>
+      <p class="field-hint">
+        最大 {{ max_layers }} 枚。表示・並び順・不透明度の変更も元に戻せます。
+      </p>
+    </aside>
+
+    <div class="canvas-stage">
+      <canvas
+        id="drawing-canvas"
+        width="{{ canvas_size }}"
+        height="{{ canvas_size }}"
+        aria-label="描画キャンバス（{{ canvas_size }}×{{ canvas_size }}ピクセル）"
+      ></canvas>
+      <p class="canvas-note">
+        表示は端末に合わせて縮小されます。保存される画像は
+        {{ canvas_size }}×{{ canvas_size }}px です。
+      </p>
+    </div>
+
+    <aside class="draw-side tool-panel" aria-label="描画ツール">
+      <h2>ツール</h2>
+      <div class="tool-grid" role="group" aria-label="ペンの種類">
+        <button class="tool-button" type="button" data-tool="pen" aria-pressed="true">
+          Gペン
+        </button>
+        <button class="tool-button" type="button" data-tool="marker" aria-pressed="false">
+          丸ペン
+        </button>
+        <button class="tool-button" type="button" data-tool="soft" aria-pressed="false">
+          ぼかし
+        </button>
+        <button class="tool-button" type="button" data-tool="eraser" aria-pressed="false">
+          消しゴム
+        </button>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="brush-size">
+          太さ <output id="brush-size-value" for="brush-size">6</output>
+        </label>
+        <input id="brush-size" type="range" min="1" max="80" value="6">
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="brush-color">色</label>
+        <input id="brush-color" type="color" value="#17161b">
+        <div id="color-swatches" class="color-swatches" role="group" aria-label="よく使う色">
+          <button type="button" class="color-swatch" data-color="#17161b" aria-label="黒"></button>
+          <button type="button" class="color-swatch" data-color="#ffffff" aria-label="白"></button>
+          <button type="button" class="color-swatch" data-color="#d64545" aria-label="赤"></button>
+          <button type="button" class="color-swatch" data-color="#e8a33d" aria-label="橙"></button>
+          <button type="button" class="color-swatch" data-color="#3f8f5b" aria-label="緑"></button>
+          <button type="button" class="color-swatch" data-color="#3b6fd4" aria-label="青"></button>
+          <button type="button" class="color-swatch" data-color="#7a4fd4" aria-label="紫"></button>
+          <button type="button" class="color-swatch" data-color="#9a8f7d" aria-label="灰"></button>
+        </div>
+      </div>
+
+      <div class="history-buttons">
+        <button id="undo-button" class="button button-small button-ghost" type="button" disabled>
+          元に戻す
+        </button>
+        <button id="redo-button" class="button button-small button-ghost" type="button" disabled>
+          やり直す
+        </button>
+      </div>
+      <p id="history-count" class="field-hint">履歴 0 / 50</p>
+    </aside>
+  </div>
+
+  <section id="save-panel" class="save-panel" aria-labelledby="save-title" hidden>
+    <div>
+      <h2 id="save-title">正式保存</h2>
+      <p>
+        合成 PNG と全レイヤーの ZIP をサーバーへ保存します。両方が成功すると
+        正式保存となり、描画ボーナス（1日1回 100pt）が付与されます。
+      </p>
+      <p id="save-status" class="save-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="save-actions">
+      <button id="save-button" class="button" type="button">正式保存する</button>
+      <a
+        id="download-button"
+        class="button button-ghost"
+        href="#"
+        download="hew2026-artwork.png"
+        hidden
+      >
+        端末にPNGを保存
+      </a>
+    </div>
+  </section>
+
+  <p class="form-footer">
+    <a href="{{ url_for('account.show_account') }}">マイページへ戻る</a>
+  </p>
+</section>
+
+<noscript>
+  <p class="warning-box">
+    この画面で描画するには JavaScript を有効にしてください。
+  </p>
+</noscript>
+
+<script src="{{ url_for('static', filename='js/canvas.js') }}" defer></script>
+{% endblock %}

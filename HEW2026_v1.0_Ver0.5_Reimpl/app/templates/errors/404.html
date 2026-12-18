@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}ページが見つかりません — HEW2026{% endblock %}
+{% block content %}
+<div class="form-card error-card">
+  <p class="error-code">404</p>
+  <h1>ページが見つかりません</h1>
+  <p>{{ message }}</p>
+  <a class="button" href="{{ url_for('main.index') }}">トップへ戻る</a>
+</div>
+{% endblock %}

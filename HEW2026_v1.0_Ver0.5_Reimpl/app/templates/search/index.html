@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import artwork_card, tag_filter %}
+{% block title %}タグ検索 — HEW2026{% endblock %}
+{% block content %}
+<section class="search-head">
+  <p class="eyebrow">SEARCH</p>
+  <h1>タグで作品を探す</h1>
+  <p class="draw-lead">
+    複数のタグを選ぶと、選んだタグをすべて持つ作品だけを表示します（AND 条件）。
+  </p>
+</section>
+
+{{ tag_filter(tags, selected_ids) }}
+
+<section class="home-section" aria-labelledby="search-results-title">
+  <div class="section-head">
+    <div>
+      <h2 id="search-results-title">検索結果</h2>
+      <p class="field-hint">{{ artworks | length }} 件の公開作品</p>
+    </div>
+    {% if selected_ids %}
+      <a class="link-button" href="{{ url_for('search.show_search') }}">条件をクリア</a>
+    {% endif %}
+  </div>
+  {% if artworks %}
+    <div class="artwork-grid">
+      {% for artwork in artworks %}
+        {{ artwork_card(artwork, artwork.latest_auction) }}
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-message">条件に一致する公開作品はありません。</p>
+  {% endif %}
+</section>
+{% endblock %}

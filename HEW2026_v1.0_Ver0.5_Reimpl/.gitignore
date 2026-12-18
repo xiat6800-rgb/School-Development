@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+
+# 秘密情報
+.env
+.env.*
+!.env.example
+
+# 実行時に生成されるデータ
+instance/
+*.db
+*.sqlite3
+app/uploads/
+
+# OS / エディタ
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

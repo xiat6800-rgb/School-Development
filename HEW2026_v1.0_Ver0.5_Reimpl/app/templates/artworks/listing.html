@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}出品設定 — HEW2026{% endblock %}
+{% block content %}
+<section class="listing-form-wrap">
+  <p class="eyebrow">LIST YOUR ARTWORK</p>
+  <h1>出品設定</h1>
+  <p class="draw-lead">
+    作品を公開してオークションを開始します。出品後は画像・レイヤーの差し替えや
+    再出品はできません。非表示レイヤーも含め、全レイヤーの ZIP が落札者へ渡ります。
+  </p>
+
+  <div class="listing-preview">
+    <img
+      src="{{ url_for('artworks.show_artwork_preview', artwork_id=artwork.id) }}"
+      alt="{{ artwork.title or '作品のプレビュー' }}"
+      width="1024"
+      height="1024"
+    >
+  </div>
+
+  <form class="card listing-form" method="post" action="{{ url_for('artworks.publish_auction', artwork_id=artwork.id) }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label class="field-label" for="title">タイトル</label>
+      <input
+        class="field-input"
+        id="title"
+        name="title"
+        type="text"
+        maxlength="200"
+        required
+        value="{{ form_data.title }}"
+      >
+      <p class="field-hint">200文字以内。必須です。</p>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="description">説明（任意）</label>
+      <textarea
+        class="field-input listing-textarea"
+        id="description"
+        name="description"
+        rows="4"
+      >{{ form_data.description }}</textarea>
+      <p class="field-hint">作品の意図や見どころを自由に書けます。</p>
+    </div>
+
+    <fieldset class="tag-select">
+      <legend class="field-label">タグ（0〜5個・既存タグのみ）</legend>
+      <div class="tag-chip-list">
+        {% for tag in tags %}
+          <label class="tag-chip">
+            <input
+              type="checkbox"
+              name="tag_ids"
+              value="{{ tag.id }}"
+              {% if tag.id in form_data.tag_ids %}checked{% endif %}
+            >
+            <span>{{ tag.name }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label class="field-label" for="start_price">開始価格（pt）</label>
+      <input
+        class="field-input"
+        id="start_price"
+        name="start_price"
+        type="number"
+        min="0"
+        step="1"
+        required
+        value="{{ form_data.start_price }}"
+      >
+      <p class="field-hint">0以上の整数。入札はこの価格から始まります。</p>
+    </div>
+
+    <fieldset class="duration-select">
+      <legend class="field-label">開催時間</legend>
+      <div class="duration-grid">
+        {% for minutes in durations %}
+          <label class="duration-card">
+            <input
+              type="radio"
+              name="duration_minutes"
+              value="{{ minutes }}"
+              {% if form_data.duration_minutes|string == minutes|string %}checked{% endif %}
+            >
+            <span class="duration-value">{{ minutes }}分</span>
+            <span class="duration-hint">
+              {% if minutes == default_minutes %}標準{% else %}終了まで{{ minutes }}分{% endif %}
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    {% if event_end %}
+      <p class="field-hint">
+        イベント終了：{{ event_end | jst("%Y/%m/%d %H:%M") }}。
+        終了までに開催時間を確保できない場合は出品できません。
+      </p>
+    {% endif %}
+
+    <button class="button" type="submit">出品してオークションを開始</button>
+  </form>
+
+  <p class="form-footer">
+    <a href="{{ url_for('account.show_account') }}">マイページへ戻る</a>
+  </p>
+</section>
+{% endblock %}

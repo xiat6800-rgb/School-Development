@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}権限がありません — HEW2026{% endblock %}
+{% block content %}
+<div class="form-card error-card">
+  <p class="error-code">403</p>
+  <h1>権限がありません</h1>
+  <p>{{ message }}</p>
+  <a class="button" href="{{ url_for('main.index') }}">トップへ戻る</a>
+</div>
+{% endblock %}
